@@ -36,12 +36,17 @@ export default function Tour360({ tourUrl }: Props) {
     if (!containerRef.current) return
 
     try {
-      const pannellum = await import('pannellum')
+      // pannellum's build is a plain browser script: importing it only registers
+      // window.pannellum and exports nothing, so the API must be read off window.
+      await import('pannellum')
+      const pannellum = (window as Window & { pannellum?: typeof import('pannellum') }).pannellum
+      if (!pannellum) throw new Error('pannellum did not register')
 
       viewerRef.current = pannellum.viewer(containerRef.current, {
         type: 'equirectangular',
         panorama: tourUrl,
         autoLoad: true,
+        autoRotate: -2,
         showFullscreenCtrl: true,
         showZoomCtrl: false,
         showControls: true,
@@ -49,6 +54,7 @@ export default function Tour360({ tourUrl }: Props) {
         minHfov: 50,
         maxHfov: 120,
       })
+      viewerRef.current.on('error', () => setHasError(true))
 
       setIsLoaded(true)
     } catch {

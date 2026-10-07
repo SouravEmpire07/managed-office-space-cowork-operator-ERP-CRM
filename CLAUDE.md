@@ -194,6 +194,10 @@ Known Gotchas
   NOT add an anon storage read policy. `PdfViewer.tsx` renders pages with pdf.js (react-pdf) so
   mobile scrolling works and the signed URL is never shown; a bare `<iframe src=pdf>` won't scroll
   multi-page PDFs on iOS.
+- Pannellum (`plot/Tour360.tsx`): the npm build is a plain browser script that only sets
+  `window.pannellum` and exports NOTHING — `(await import('pannellum')).viewer` is undefined (this
+  silently broke every 360 tour). Import for side effects, then read `window.pannellum`. Keep
+  panoramas ≤ 4096 px wide: many phones cap WebGL textures at 4096 and refuse larger images.
 - Pricing convention (`PlotPricing.tsx` is the ONLY live pricing component — via PlotDetailView
   and PlotPricingLive): `cost_per_sqft` is the BASE rate EXCLUDING premiums, base = rate × area,
   and `total_price` is the ALL-IN total (base + every `plot_charges` row). Facing/corner/park
