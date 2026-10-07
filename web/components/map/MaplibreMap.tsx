@@ -56,6 +56,8 @@ interface Props {
   projects: MapProject[]
   /** Company-wide landmarks — shown for every project. */
   landmarks: Landmark[]
+  /** Tenant display name for the "By …" eyebrow in the project panel. */
+  companyName: string
   initialSlug?: string
   logoDark?: string | null
   logoWhite?: string | null
@@ -75,7 +77,7 @@ const PANEL_W = 312
 const MINI_SHEET_DVH = 9
 const PEEK_SHEET_DVH = 38
 
-export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark = null, logoWhite = null, xsquaredLogo = null }: Props) {
+export default function MaplibreMap({ projects, landmarks, companyName, initialSlug, logoDark = null, logoWhite = null, xsquaredLogo = null }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const landmarkMarkersRef = useRef<maplibregl.Marker[]>([])
@@ -539,6 +541,7 @@ export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark
         <div className="hidden md:block absolute inset-0 pointer-events-none">
           <SidePanel
             project={selectedProject}
+            companyName={companyName}
             data={panelData}
             landmarks={landmarks}
             loading={isPanelLoading}
@@ -556,6 +559,7 @@ export default function MaplibreMap({ projects, landmarks, initialSlug, logoDark
         <div className="md:hidden absolute inset-0 pointer-events-none">
           <BottomSheet
             project={selectedProject}
+            companyName={companyName}
             data={panelData}
             landmarks={landmarks}
             loading={isPanelLoading}

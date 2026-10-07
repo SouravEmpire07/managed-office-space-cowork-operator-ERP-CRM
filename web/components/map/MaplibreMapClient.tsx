@@ -10,12 +10,13 @@ const MaplibreMap = dynamic(() => import('./MaplibreMap'), { ssr: false })
 interface Props {
   projects: MapProject[]
   landmarks: Landmark[]
+  companyName: string
   logoDark?: string | null
   logoWhite?: string | null
   xsquaredLogo?: string | null
 }
 
-function MapWithParams({ projects, landmarks, logoDark, logoWhite, xsquaredLogo }: Props) {
+function MapWithParams({ projects, landmarks, companyName, logoDark, logoWhite, xsquaredLogo }: Props) {
   // Read ?project= on the client so the /map route stays statically cacheable
   const searchParams = useSearchParams()
   const initialSlug = searchParams.get('project') ?? undefined
@@ -24,6 +25,7 @@ function MapWithParams({ projects, landmarks, logoDark, logoWhite, xsquaredLogo 
     <MaplibreMap
       projects={projects}
       landmarks={landmarks}
+      companyName={companyName}
       initialSlug={initialSlug}
       logoDark={logoDark}
       logoWhite={logoWhite}
@@ -32,10 +34,10 @@ function MapWithParams({ projects, landmarks, logoDark, logoWhite, xsquaredLogo 
   )
 }
 
-export default function MaplibreMapClient({ projects, landmarks, logoDark, logoWhite, xsquaredLogo }: Props) {
+export default function MaplibreMapClient({ projects, landmarks, companyName, logoDark, logoWhite, xsquaredLogo }: Props) {
   return (
     <Suspense fallback={null}>
-      <MapWithParams projects={projects} landmarks={landmarks} logoDark={logoDark} logoWhite={logoWhite} xsquaredLogo={xsquaredLogo} />
+      <MapWithParams projects={projects} landmarks={landmarks} companyName={companyName} logoDark={logoDark} logoWhite={logoWhite} xsquaredLogo={xsquaredLogo} />
     </Suspense>
   )
 }

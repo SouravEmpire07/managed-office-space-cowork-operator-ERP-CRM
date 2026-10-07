@@ -121,7 +121,7 @@ export default function CompanyForm({ company, showHeader = false }: Props) {
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Legal / Display Name" hint="e.g. “NAVA by Xsquared”. Empty → company name.">
+          <Field label="Legal / Display Name" hint="e.g. “Acme by Acme Group”. Empty → company name.">
             <input type="text" value={legalName} onChange={(e) => setLegalName(e.target.value)} className={inputClass} />
           </Field>
           <Field label="Tagline" hint="One line used in titles and descriptions.">

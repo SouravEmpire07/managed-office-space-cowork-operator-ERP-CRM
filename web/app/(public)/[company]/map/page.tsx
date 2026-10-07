@@ -133,7 +133,7 @@ export default async function MapPage({ params }: { params: Promise<Params> }) {
       <div style={{ height: '100dvh', overflow: 'hidden' }}>
         {/* Warm up the tile/style connection before MapLibre's first request */}
         <link rel="preconnect" href="https://api.maptiler.com" crossOrigin="anonymous" />
-        <MaplibreMapClient projects={mapProjects} landmarks={landmarks} logoDark={logos.logoDark} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
+        <MaplibreMapClient projects={mapProjects} landmarks={landmarks} companyName={tenant.brand.name} logoDark={logos.logoDark} logoWhite={logos.logoWhite} xsquaredLogo={logos.xsquared} />
       </div>
     </>
   )

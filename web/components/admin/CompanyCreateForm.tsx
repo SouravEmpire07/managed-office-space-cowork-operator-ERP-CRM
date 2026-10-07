@@ -148,7 +148,7 @@ export default function CompanyCreateForm() {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. NAVA"
+            placeholder="e.g. Acme Developers"
             className={inputClass}
           />
         </div>

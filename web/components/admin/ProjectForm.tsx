@@ -187,7 +187,7 @@ export default function ProjectForm({ project, companies }: ProjectFormProps) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          placeholder="e.g. Nava Meadows Phase 1"
+          placeholder="e.g. Green Meadows Phase 1"
           className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
         />
       </div>

@@ -147,7 +147,7 @@ export default function AdminLoginPage() {
           {step === 'credentials' ? (
             <>
               <h1 className="text-xl font-semibold text-gray-900 mb-1">Admin Login</h1>
-              <p className="text-sm text-gray-400 mb-6">NAVA PDIM Dashboard</p>
+              <p className="text-sm text-gray-400 mb-6">Admin Dashboard</p>
 
               <form onSubmit={handleCredentials} className="space-y-4">
                 <div>

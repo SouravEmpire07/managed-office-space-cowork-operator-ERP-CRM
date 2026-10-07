@@ -21,6 +21,7 @@ const SNAP_TRANSITION = 'height 0.34s cubic-bezier(0.32,0.72,0,1), transform 0.3
 
 interface Props {
   project: MapProject | null
+  companyName: string
   data: PanelData | null
   landmarks: Landmark[]
   loading: boolean
@@ -55,6 +56,7 @@ const SNAP_DVH: Record<Snap, number> = { mini: MINI_DVH, peek: PEEK_DVH, full: F
 
 export default function BottomSheet({
   project,
+  companyName,
   data,
   landmarks,
   loading,
@@ -240,7 +242,7 @@ export default function BottomSheet({
           <div style={{ flexShrink: 0, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '0 20px 12px', borderBottom: '1px solid var(--n-100)' }}>
             <div>
               <div style={{ fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--indian-red)', fontWeight: 700, fontFamily: 'var(--font-body)' }}>
-                By Nava
+                By {companyName}
               </div>
               <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--t-h3)', lineHeight: 1, textTransform: 'uppercase', margin: '2px 0 0', color: 'var(--ink)' }}>
                 {project.name}

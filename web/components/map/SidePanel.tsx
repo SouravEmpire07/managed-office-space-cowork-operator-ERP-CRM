@@ -17,6 +17,7 @@ const DIMENSION_SIDES: { key: 'north_ft' | 'east_ft' | 'south_ft' | 'west_ft'; l
 
 interface Props {
   project: MapProject | null
+  companyName: string
   data: PanelData | null
   landmarks: Landmark[]
   loading: boolean
@@ -63,6 +64,7 @@ const Skeleton = ({ h = 56 }: { h?: number }) => (
 
 export default function SidePanel({
   project,
+  companyName,
   data,
   landmarks,
   loading,
@@ -315,7 +317,7 @@ export default function SidePanel({
                   color: 'var(--indian-red)',
                   fontWeight: 700,
                 }}>
-                  By Nava
+                  By {companyName}
                 </div>
                 <h2 style={{
                   fontFamily: 'var(--font-display)',
