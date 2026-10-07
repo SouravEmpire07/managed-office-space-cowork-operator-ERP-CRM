@@ -194,6 +194,17 @@ Known Gotchas
   NOT add an anon storage read policy. `PdfViewer.tsx` renders pages with pdf.js (react-pdf) so
   mobile scrolling works and the signed URL is never shown; a bare `<iframe src=pdf>` won't scroll
   multi-page PDFs on iOS.
+- BookSFT landing (`components/marketing/landing`): pointer-parallax and scroll tweens must target
+  DIFFERENT wrappers (they fight → jitter); animate the logo tiles as separate HTML layers (no SVG
+  filters while scrolling); the hero's zooming plot overlay is re-anchored to the logo's square every
+  frame. Element resets in marketing.css live in `:where()` — `.mk a`/`.mk p` outrank `.mk-btn--solid`
+  etc. and silently override button colours and section spacing. Never animate the Archivo `--wdth`
+  axis or `scale` on wrapping text, and never let GSAP tween an element that CSS positions with a
+  transform (use flex/inset centring) — both make text sit differently mid-scroll than at rest.
+  Pinned scenes end with `hold()` (⅓-screen still) and register in `rests`; Landing's catcher eases
+  fast wheel swipes to a stop inside that hold (touch gets the hold only). The catch must RELEASE
+  ≤300 ms after it settles even while wheel events keep streaming (+1.2 s safety) — waiting for
+  wheel silence locks continuous scrolling and trackpad momentum tails.
 - Pannellum (`plot/Tour360.tsx`): the npm build is a plain browser script that only sets
   `window.pannellum` and exports NOTHING — `(await import('pannellum')).viewer` is undefined (this
   silently broke every 360 tour). Import for side effects, then read `window.pannellum`. Keep

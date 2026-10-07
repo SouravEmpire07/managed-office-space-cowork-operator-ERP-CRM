@@ -60,7 +60,7 @@ export default function LeadForm() {
     return (
       <div className="mk-form-done">
         <h3>Got it.</h3>
-        <p>We call back within a day.</p>
+        <p>We’ll call you within a day to collect your layout PDF.</p>
       </div>
     )
   }
@@ -90,9 +90,9 @@ export default function LeadForm() {
 
       <div className="mk-form-foot">
         <button type="submit" className="mk-btn mk-btn--paper" disabled={state === 'SUBMITTING'}>
-          {state === 'SUBMITTING' ? 'Sending…' : 'Request a walkthrough'}
+          {state === 'SUBMITTING' ? 'Sending…' : 'Get my layout live'}
         </button>
-        <span className="mk-form-note">We call back within a day.</span>
+        <span className="mk-form-note">No payment now. We call within a day.</span>
       </div>
     </form>
   )

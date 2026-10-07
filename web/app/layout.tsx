@@ -48,6 +48,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en-IN"
       className={`${barlowSemiCondensed.variable} ${poppins.variable} h-full antialiased`}
+      // The marketing page's pre-paint motion script adds classes to <html>.
+      suppressHydrationWarning
     >
       <body className="min-h-full">
         {/* Warm the Supabase connection early — storage images and client-side
