@@ -1,29 +1,34 @@
 import type { MetadataRoute } from 'next'
 import { createStaticClient } from '@/lib/supabase/server'
 import { isCompanyActive } from '@/lib/company'
-import { SITE_URL, MARKETING_ORIGIN } from '@/lib/seo/site'
-import { companyOrigin } from '@/lib/tenant'
+import { MARKETING_ORIGIN } from '@/lib/seo/site'
+import { headers } from 'next/headers'
+import { companyOrigin, companySlugFromHost, isMarketingHost } from '@/lib/tenant'
 
 // Regenerate the sitemap hourly so newly published projects/plots and status
 // changes surface to crawlers without a redeploy. Uses the cookie-free static
 // client (RLS still applies — only published rows are visible).
 //
-// Multi-tenant note: this one file is served on EVERY tenant host
-// (/sitemap.xml bypasses the tenant proxy). It emits absolute URLs on each
-// company's own origin; crawlers keep the entries matching the host they
-// fetched from and ignore the rest.
+// Multi-tenant note: this one file is served on EVERY host (/sitemap.xml
+// bypasses the tenant proxy), so it reads the Host and lists ONLY that host's
+// own pages. A sitemap listing other domains' URLs is invalid and made Google
+// associate the BookSFT site with NAVA's pages.
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
-  const routes: MetadataRoute.Sitemap = [
-    // The BookSFT marketing site (crawlers on other hosts ignore foreign origins).
-    { url: `${MARKETING_ORIGIN}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 },
-  ]
+  const host = (await headers()).get('host')
+
+  if (isMarketingHost(host)) {
+    return [{ url: `${MARKETING_ORIGIN}/`, lastModified: now, changeFrequency: 'weekly', priority: 1 }]
+  }
+
+  const hostSlug = companySlugFromHost(host)
+  const routes: MetadataRoute.Sitemap = []
 
   try {
     const supabase = createStaticClient()
-    const { data: companies } = await supabase.from('companies').select('id, slug')
+    const { data: companies } = await supabase.from('companies').select('id, slug').eq('slug', hostSlug)
 
     for (const company of companies ?? []) {
       // Suspended/canceled tenants: keep their URLs out of every sitemap.
@@ -65,13 +70,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     }
   } catch {
-    // If Supabase is unreachable at generation time, emit at least the
-    // default-tenant static routes rather than failing the whole sitemap.
+    // If Supabase is unreachable at generation time, emit at least this
+    // host's own static routes rather than failing the whole sitemap.
     if (routes.length === 0) {
       routes.push(
-        { url: `${SITE_URL}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
-        { url: `${SITE_URL}/map`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-        { url: `${SITE_URL}/book`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+        { url: `${companyOrigin(hostSlug)}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
+        { url: `${companyOrigin(hostSlug)}/map`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
+        { url: `${companyOrigin(hostSlug)}/book`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
       )
     }
   }

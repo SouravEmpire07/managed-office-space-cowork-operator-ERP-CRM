@@ -61,13 +61,17 @@ export default function Pain() {
     bubbles.forEach((b, i) => gsap.set(b, { top: `calc(100vh + ${i * gap}px)`, left: `${lane(i)}%`, rotate: tilt(i) }))
     const travel = () => bubbles.length * gap + window.innerHeight * 1.2
 
+    // The quote rises in while the section scrolls up from below, so it is
+    // already standing when the scene pins — never a stretch of empty black.
+    gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top 75%', end: 'top 10%', scrub: true } })
+      .from(q('.px-quote'), { autoAlpha: 0, y: 40, duration: 0.6, ease: 'power2.out' }, 0)
+      .from(q('.px-lede'), { autoAlpha: 0, y: 20, duration: 0.4 }, 0.4)
+
     const counter = { n: 0 }
     const tl = gsap.timeline({
       scrollTrigger: { trigger: root.current, start: 'top top', end: `+=${(wide ? 320 : 260) + HOLD_PCT}%`, scrub: 0.5, pin: true, invalidateOnRefresh: true },
     })
-    tl.from(q('.px-quote'), { autoAlpha: 0, y: 40, duration: 0.12, ease: 'power2.out' }, 0)
-      .from(q('.px-lede'), { autoAlpha: 0, y: 20, duration: 0.08 }, 0.08)
-      .to(field, { y: () => -travel(), duration: 0.72, ease: 'power2.in' }, 0.06)
+    tl.to(field, { y: () => -travel(), duration: 0.72, ease: 'power2.in' }, 0.06)
       .to(counter, { n: 147, duration: 0.72, ease: 'power2.in', onUpdate: () => { count.textContent = String(Math.round(counter.n)) } }, 0.06)
       .to(q('.px-copy, .px-count'), { autoAlpha: 0, y: -40, duration: 0.08 }, 0.8)
       .from(split.words, { yPercent: 110, duration: 0.1, stagger: 0.008, ease: 'power3.out' }, 0.86)

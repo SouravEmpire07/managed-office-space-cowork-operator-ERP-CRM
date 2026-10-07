@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { companySlugFromHost } from '@/lib/tenant'
+import { companySlugFromHost, isMarketingHost } from '@/lib/tenant'
 import { getCompanyBySlug } from '@/lib/company'
 import { tenantSeoFor, locationLabel, BRAND } from '@/lib/seo/site'
 
@@ -9,6 +9,22 @@ import { tenantSeoFor, locationLabel, BRAND } from '@/lib/seo/site'
 // name / short_name / description.
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const host = (await headers()).get('host')
+
+  // The BookSFT product site is not a tenant — without this it fell through to
+  // the default company and introduced itself as NAVA.
+  if (isMarketingHost(host)) {
+    return {
+      name: 'BookSFT',
+      short_name: 'BookSFT',
+      description: 'Live site plans for plotted developers.',
+      start_url: '/',
+      display: 'standalone',
+      background_color: '#F6F7F6',
+      theme_color: '#13826B',
+      icons: [{ src: '/booksft-icon.png', sizes: 'any', type: 'image/png' }],
+    }
+  }
+
   const company = await getCompanyBySlug(companySlugFromHost(host))
 
   let name: string = BRAND.legalName

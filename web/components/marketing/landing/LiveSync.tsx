@@ -59,37 +59,43 @@ export default function LiveSync() {
     pills.forEach((p, i) => p.classList.toggle('is-on', i === 0))
     seg.classList.remove('is-booked')
 
-    const sec = { t: 0 }
-    const tl = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: { trigger: root.current, start: 'top top', end: `+=${(wide ? 230 : 180) + HOLD_PCT}%`, scrub: 0.6, pin: true, invalidateOnRefresh: true },
-    })
+    // The scene assembles while it scrolls in, so the pin opens on a finished
+    // frame and the clock starts almost at once — no empty or dead stretch.
+    const intro = gsap.timeline({ scrollTrigger: { trigger: root.current, start: wide ? 'top 75%' : 'top bottom', end: wide ? 'top 5%' : 'top 30%', scrub: true } })
     if (wide) {
-      tl.from(q('.ls-head > :not(.ls-after)'), { y: 50, autoAlpha: 0, stagger: 0.04, duration: 0.12, ease: 'power3.out' }, 0)
-        .from(q('.ls-phone'), { y: 120, rotate: -6, autoAlpha: 0, duration: 0.16, ease: 'power3.out' }, 0.04)
-        .from(q('.ls-screen'), { y: 80, autoAlpha: 0, stagger: 0.04, duration: 0.14, ease: 'power3.out' }, 0.08)
+      intro.from(q('.ls-head > :not(.ls-after)'), { y: 50, autoAlpha: 0, stagger: 0.1, duration: 0.5, ease: 'power3.out' }, 0)
+        .from(q('.ls-phone'), { y: 120, rotate: -6, autoAlpha: 0, duration: 0.6, ease: 'power3.out' }, 0.15)
+        .from(q('.ls-screen'), { y: 80, autoAlpha: 0, stagger: 0.1, duration: 0.5, ease: 'power3.out' }, 0.25)
     } else {
-      // phone: the scene assembles as it scrolls in — no blank screen first
-      gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top bottom', end: 'top 30%', scrub: true } })
-        .from(q('.ls-head > :not(.ls-after)'), { y: 40, autoAlpha: 0, stagger: 0.1, duration: 0.5 }, 0)
+      intro.from(q('.ls-head > :not(.ls-after)'), { y: 40, autoAlpha: 0, stagger: 0.1, duration: 0.5 }, 0)
         .from(q('.ls-phone'), { y: 80, autoAlpha: 0, duration: 0.6, ease: 'power3.out' }, 0.15)
         .from(q('.ls-screen'), { y: 60, autoAlpha: 0, stagger: 0.1, duration: 0.5, ease: 'power3.out' }, 0.25)
     }
-    tl.to(sec, { t: 2, duration: 0.5, onUpdate: () => { clock.textContent = `4:01:${String(58 + Math.floor(sec.t)).padStart(2, '0')}`.replace('4:01:60', '4:02:00') } }, 0.2)
-      .set(q('.ls-finger'), { autoAlpha: 1 }, 0.36)
-      .fromTo(q('.ls-finger'), { x: 40, y: 140 }, { x: () => pills[2].offsetLeft + pills[2].offsetWidth / 2, y: () => pills[2].offsetTop + pills[2].offsetHeight / 2, duration: 0.14, ease: 'power2.inOut' }, 0.36)
-      .to(q('.ls-finger'), { scale: 0.82, duration: 0.03, yoyo: true, repeat: 1 }, 0.52)
-      .to(thumb, { ...at(2), duration: 0.05, ease: 'snap' }, 0.55)
-      .call(() => { pills.forEach((p, i) => p.classList.toggle('is-on', i === 2)); seg.classList.add('is-booked') }, [], 0.56)
-      .call(() => { pills.forEach((p, i) => p.classList.toggle('is-on', i === 0)); seg.classList.remove('is-booked') }, [], 0.549)
-      .to(q('.ls-saved'), { autoAlpha: 1, duration: 0.03 }, 0.58)
-      .to(clock, { color: '#ef4444', duration: 0.02 }, 0.6)
-      .call(() => { clock.textContent = '4:02:00' }, [], 0.6)
-      .to(q('.ls-target'), { fill: COLOR.b, stroke: COLOR.b, duration: 0.03, stagger: 0.012 }, 0.6)
-      .fromTo(q('.ls-screen-body'), { boxShadow: '0 0 0 0 rgba(239,68,68,0)' }, { boxShadow: '0 0 0 6px rgba(239,68,68,.35)', duration: 0.03, yoyo: true, repeat: 1, stagger: 0.012 }, 0.6)
-      .to(q('.ls-toast'), { autoAlpha: 1, y: 0, duration: 0.05, stagger: 0.012, ease: 'back.out(2)' }, 0.62)
-      .from(q('.ls-after'), { autoAlpha: 0, y: 30, duration: 0.1 }, 0.74)
-    hold(tl, wide ? 230 : 180)
+
+    // Beat positions keep their original spacing, minus the old pinned intro;
+    // the scroll length shrinks by the same share so the pace is unchanged.
+    const o = 0.16
+    const scene = wide ? 185 : 145
+    const sec = { t: 0 }
+    const tl = gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: { trigger: root.current, start: 'top top', end: `+=${scene + HOLD_PCT}%`, scrub: 0.6, pin: true, invalidateOnRefresh: true },
+    })
+    tl.to(sec, { t: 2, duration: 0.5, onUpdate: () => { clock.textContent = `4:01:${String(58 + Math.floor(sec.t)).padStart(2, '0')}`.replace('4:01:60', '4:02:00') } }, 0.2 - o)
+      .set(q('.ls-finger'), { autoAlpha: 1 }, 0.36 - o)
+      .fromTo(q('.ls-finger'), { x: 40, y: 140 }, { x: () => pills[2].offsetLeft + pills[2].offsetWidth / 2, y: () => pills[2].offsetTop + pills[2].offsetHeight / 2, duration: 0.14, ease: 'power2.inOut' }, 0.36 - o)
+      .to(q('.ls-finger'), { scale: 0.82, duration: 0.03, yoyo: true, repeat: 1 }, 0.52 - o)
+      .to(thumb, { ...at(2), duration: 0.05, ease: 'snap' }, 0.55 - o)
+      .call(() => { pills.forEach((p, i) => p.classList.toggle('is-on', i === 2)); seg.classList.add('is-booked') }, [], 0.56 - o)
+      .call(() => { pills.forEach((p, i) => p.classList.toggle('is-on', i === 0)); seg.classList.remove('is-booked') }, [], 0.549 - o)
+      .to(q('.ls-saved'), { autoAlpha: 1, duration: 0.03 }, 0.58 - o)
+      .to(clock, { color: '#ef4444', duration: 0.02 }, 0.6 - o)
+      .call(() => { clock.textContent = '4:02:00' }, [], 0.6 - o)
+      .to(q('.ls-target'), { fill: COLOR.b, stroke: COLOR.b, duration: 0.03, stagger: 0.012 }, 0.6 - o)
+      .fromTo(q('.ls-screen-body'), { boxShadow: '0 0 0 0 rgba(239,68,68,0)' }, { boxShadow: '0 0 0 6px rgba(239,68,68,.35)', duration: 0.03, yoyo: true, repeat: 1, stagger: 0.012 }, 0.6 - o)
+      .to(q('.ls-toast'), { autoAlpha: 1, y: 0, duration: 0.05, stagger: 0.012, ease: 'back.out(2)' }, 0.62 - o)
+      .from(q('.ls-after'), { autoAlpha: 0, y: 30, duration: 0.1 }, 0.74 - o)
+    hold(tl, scene)
   })
 
   return (

@@ -205,6 +205,10 @@ Known Gotchas
   fast wheel swipes to a stop inside that hold (touch gets the hold only). The catch must RELEASE
   ≤300 ms after it settles even while wheel events keep streaming (+1.2 s safety) — waiting for
   wheel silence locks continuous scrolling and trackpad momentum tails.
+  A pinned scene's opening content must reveal on its OWN entering trigger (`top 75%`→`top 5%`),
+  never at the pinned timeline's start — otherwise the section scrolls in blank (dead black/grey
+  screens). Phone pins are sized `100lvh` (not svh): when mobile browser bars collapse an svh pin
+  leaves a white strip; bottom-anchored phone items add `100lvh - 100dvh` to stay above the bars.
 - Pannellum (`plot/Tour360.tsx`): the npm build is a plain browser script that only sets
   `window.pannellum` and exports NOTHING — `(await import('pannellum')).viewer` is undefined (this
   silently broke every 360 tour). Import for side effects, then read `window.pannellum`. Keep

@@ -362,6 +362,12 @@
 
 /* ── small screens ── */
 @media (max-width: 899px) {
+  /* Pinned scenes fill the LARGE viewport: when the browser bars slide away the
+     screen grows, and a small-viewport (svh) pin left the page showing through
+     as a white strip at the bottom. Anything anchored to the bottom is lifted by
+     the bars' height (lvh − dvh) so it is never hidden behind them. */
+  .hx-pin, .px.is-live, .pl.is-live { height: 100vh; height: 100lvh; }
+  .ls { min-height: 100vh; min-height: 100lvh; }
   /* WhatsApp: the quote sits on solid ink so bubbles slide behind, never through */
   /* a full-width panel over the top half; the messages travel underneath it */
   .px.is-live .px-copy { left: 0; right: 0; top: 0; bottom: auto; max-width: none; min-height: 50svh; justify-content: flex-start; padding: calc(var(--nav-h) + 22px) var(--gutter) 28px; background: var(--ink); box-shadow: 0 22px 26px -4px var(--ink); }
@@ -369,7 +375,7 @@
   .px.is-live .px-count b { background: #25d366; color: #fff; }
 
   /* plot 121: a bottom sheet, like the live site on phones */
-  .pl.is-live .pl-popup { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 22px 22px 0 0; padding: 24px 18px 18px; box-shadow: 0 -20px 50px -10px rgba(6, 11, 10, .35); }
+  .pl.is-live .pl-popup { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 22px 22px 0 0; padding: 24px 18px 18px; padding-bottom: calc(18px + 100lvh - 100dvh); box-shadow: 0 -20px 50px -10px rgba(6, 11, 10, .35); }
   .pl.is-live .pl-popup::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgba(6, 11, 10, .18); }
   .pl.is-live .pl-popup-title { font-size: 24px; }
   .pl.is-live .pl-popup-specs { margin-top: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -415,7 +421,7 @@
   .hx-mark { width: min(46vw, 230px); }
   .hx-title { font-size: clamp(2.6rem, 11vw, 4rem); }
   .px.is-live .px-field { inset: 0; }
-  .px.is-live .px-count { top: auto; bottom: 28px; right: auto; left: var(--gutter); }
+  .px.is-live .px-count { top: auto; bottom: 28px; bottom: calc(28px + 100lvh - 100dvh); right: auto; left: var(--gutter); }
   .px.is-live .px-bubble { max-width: 230px; font-size: 14px; }
   .pl-stage { grid-template-columns: 1fr; }
   .pl.is-live .pl-pdf-copy { width: auto; right: var(--gutter); top: calc(var(--nav-h) + 24px); bottom: auto; justify-content: flex-start; }

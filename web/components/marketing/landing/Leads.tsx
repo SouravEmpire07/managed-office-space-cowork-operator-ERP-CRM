@@ -16,20 +16,32 @@ export default function Leads() {
   useScene(root, ({ wide }) => {
     const q = gsap.utils.selector(root)
     const rows = q('.ld-row') as HTMLElement[]
+    // Desktop: the copy and inbox arrive while the section scrolls in, so the
+    // pin opens on a finished frame and the first lead lands almost at once.
+    // Phone (not pinned) keeps its single reveal as before.
+    const o = wide ? 0.18 : 0
+    const scene = 135
+    if (wide) {
+      gsap.timeline({ scrollTrigger: { trigger: root.current, start: 'top 75%', end: 'top 5%', scrub: true } })
+        .from(q('.ld-copy > *'), { y: 50, autoAlpha: 0, stagger: 0.12, duration: 0.5, ease: 'power3.out' }, 0)
+        .from(q('.ld-inbox'), { x: 120, autoAlpha: 0, duration: 0.6, ease: 'power3.out' }, 0.2)
+    }
     const tl = gsap.timeline({
-      scrollTrigger: { trigger: root.current, start: wide ? 'top top' : 'top 92%', end: wide ? `+=${170 + HOLD_PCT}%` : 'bottom 80%', scrub: 0.6, pin: wide, invalidateOnRefresh: true },
+      scrollTrigger: { trigger: root.current, start: wide ? 'top top' : 'top 92%', end: wide ? `+=${scene + HOLD_PCT}%` : 'bottom 80%', scrub: 0.6, pin: wide, invalidateOnRefresh: true },
     })
-    tl.from(q('.ld-copy > *'), { y: 50, autoAlpha: 0, stagger: 0.05, duration: 0.2, ease: 'power3.out' }, 0)
-      .from(q('.ld-inbox'), { x: 120, autoAlpha: 0, duration: 0.2, ease: 'power3.out' }, 0.05)
+    if (!wide) {
+      tl.from(q('.ld-copy > *'), { y: 50, autoAlpha: 0, stagger: 0.05, duration: 0.2, ease: 'power3.out' }, 0)
+        .from(q('.ld-inbox'), { x: 120, autoAlpha: 0, duration: 0.2, ease: 'power3.out' }, 0.05)
+    }
     rows.forEach((r, i) => {
       tl.from(r, {
         x: () => (wide ? -window.innerWidth * 0.55 : -60), y: (i % 2 ? -1 : 1) * 120, rotate: (i % 2 ? 7 : -9), scale: 0.86, autoAlpha: 0,
         duration: 0.22, ease: 'power3.out',
-      }, 0.22 + i * 0.14)
-      tl.fromTo(r.querySelector('.ld-new'), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.05, ease: 'back.out(3)' }, 0.38 + i * 0.14)
+      }, 0.22 - o + i * 0.14)
+      tl.fromTo(r.querySelector('.ld-new'), { autoAlpha: 0, scale: 0.5 }, { autoAlpha: 1, scale: 1, duration: 0.05, ease: 'back.out(3)' }, 0.38 - o + i * 0.14)
     })
-    tl.fromTo(q('.ld-total b'), { innerText: 0 }, { innerText: 4, snap: { innerText: 1 }, duration: 0.56, ease: 'none' }, 0.22)
-    if (wide) hold(tl, 170)
+    tl.fromTo(q('.ld-total b'), { innerText: 0 }, { innerText: 4, snap: { innerText: 1 }, duration: 0.56, ease: 'none' }, 0.22 - o)
+    if (wide) hold(tl, scene)
   })
 
   return (
