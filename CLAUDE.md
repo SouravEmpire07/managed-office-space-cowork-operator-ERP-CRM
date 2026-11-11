@@ -287,6 +287,22 @@ Storage tenant isolation (read before touching uploads)
   project id. Supers (company_id null) are unrestricted. Every uploader must pass `companyId`.
   Pre-multi-tenant NAVA files live at old un-prefixed paths (still served by their stored URLs).
 
+Workspace (Operator Dashboard add-on, `/admin/workspace`)
+- Self-contained: `web/app/(workspace)`, `web/components/operator`, `web/lib/operator`,
+  `web/app/api/operator`, `web/types/operator.ts`. It is in its OWN route group, so it does not
+  inherit `(admin)/admin/layout.tsx`; its styles are scoped to `.ca-shell` / `.op-root`. The only
+  hooks into the rest of the app are the `workspace` prop on `AdminSidebar` and
+  `workspaceEnabled()` in the admin layout.
+- It reads the `public` schema (`op_*` tables), NOT `archive`. Use the clients in
+  `lib/operator/supabase/*`; never point `lib/supabase/*` (pinned to `archive`) at op_* tables.
+- Access is decided by `public.members` (same auth user id as `archive.admins`) and
+  `public.company_subscriptions.operator_enabled`; row-level security does the enforcing. A login
+  with no active `members` row gets a 404 and no sidebar link.
+- The schema is `supabase/migrations/20261105*_operator_*.sql` + `20261110000001_*`. Until those
+  are applied to a database, the link stays hidden and `/admin/workspace` is a 404.
+- Money and occupancy maths are pinned by `lib/operator/__golden__` (`pnpm test`). Do not change
+  a calculation without the golden file changing on purpose.
+
 Current Public Routes (per company; company = the subdomain, invisible in the path)
 - `/` company landing.
 - `/map` public MapLibre map.

@@ -58,6 +58,14 @@ const platformNavItems = [
   },
 ]
 
+// Workspace (the Operator Dashboard add-on). Shown only to companies that have it;
+// it opens in its own shell under app/(workspace).
+const workspaceNavItem = {
+  label: 'Workspace',
+  href: '/admin/workspace',
+  icon: 'M3 9h18M5 9v10M19 9v10M8 9V6.5A1.5 1.5 0 019.5 5h5A1.5 1.5 0 0116 6.5V9',
+}
+
 const STORAGE_KEY = 'admin-sidebar-collapsed'
 
 function NavIcon({ path }: { path: string }) {
@@ -68,7 +76,7 @@ function NavIcon({ path }: { path: string }) {
   )
 }
 
-export default function AdminSidebar({ userEmail, mode = 'tenant' }: { userEmail: string; mode?: 'platform' | 'tenant' }) {
+export default function AdminSidebar({ userEmail, mode = 'tenant', workspace = false }: { userEmail: string; mode?: 'platform' | 'tenant'; workspace?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
@@ -116,7 +124,7 @@ export default function AdminSidebar({ userEmail, mode = 'tenant' }: { userEmail
       </div>
 
       <nav className="flex-1 p-3 space-y-0.5">
-        {(mode === 'platform' ? platformNavItems : navItems).map((item) => {
+        {(mode === 'platform' ? platformNavItems : workspace ? [...navItems, workspaceNavItem] : navItems).map((item) => {
           const isActive = pathname.startsWith(item.href)
           return (
             <Link

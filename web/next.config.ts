@@ -48,6 +48,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Hide the Next.js dev indicator/devtools button (bottom-left in development)
   devIndicators: false,
+  // Dev only: tenant and admin hosts are subdomains of localhost ({slug}.localhost,
+  // {slug}.admin.localhost). Without this, `next dev` blocks their /_next resources
+  // and the page never becomes interactive.
+  allowedDevOrigins: ['localhost', '127.0.0.1', '*.localhost', '*.*.localhost'],
   compiler: {
     // Strip console.log from production bundles; keep error/warn for diagnostics
     removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error", "warn"] } : false,

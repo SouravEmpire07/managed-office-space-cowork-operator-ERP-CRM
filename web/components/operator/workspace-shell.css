@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WORKSPACE SHELL — the frame around the Operator Dashboard.
+
+   Workspace has its own route group and layout (app/(workspace)), so it does
+   not use the admin dashboard's grey Tailwind shell. This file supplies the
+   small set of `.ca-*` classes its pages and rail are written against. Every
+   rule is scoped to `.ca-shell`, which only the Workspace layout renders, so
+   nothing here can reach the rest of the admin or the public site.
+
+   operator.css (loaded after this) re-points the --ca-* tokens inside
+   `.op-root` and restyles the rail through `[data-ws]`.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.ca-shell {
+  color-scheme: light;
+
+  --ca-ground: #ffffff;
+  --ca-sunk: #f6f7f6;
+  --ca-ink: #060b0a;
+  --ca-ink-2: #26302d;
+  --ca-muted: #26302d;
+  --ca-faint: #5d6663;
+  --ca-line-soft: #e3e6e4;
+  --ca-line: #e3e6e4;
+  --ca-line-strong: #c8cdca;
+  --ca-act: #13826b;
+  --ca-act-deep: #0f5f4f;
+  --ca-act-press: #0f5f4f;
+
+  background: var(--ca-sunk);
+  color: var(--ca-ink);
+  font-family: var(--ca-font-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.ca-shell :focus-visible { outline: 2px solid var(--ca-ink); outline-offset: 2px; }
+.ca-shell button:not(:disabled) { cursor: pointer; }
+
+/* ── type ─────────────────────────────────────────────────────────────────── */
+.ca-shell .ca-title { font-size: 27px; font-weight: 600; line-height: 1.14; color: var(--ca-ink); }
+.ca-shell .ca-h2 { font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--ca-ink); }
+.ca-shell .ca-micro { font-size: 12px; color: var(--ca-faint); }
+.ca-shell .ca-num { font-variant-numeric: tabular-nums; }
+.ca-shell .ca-well { background: var(--ca-sunk); border-radius: 6px; }
+
+/* ── buttons ──────────────────────────────────────────────────────────────── */
+.ca-shell .ca-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 7px 14px;
+  border: 1px solid transparent; border-radius: 6px;
+  background: var(--ca-act); color: var(--ca-ground);
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.ca-shell .ca-btn:hover { background: var(--ca-act-deep); }
+.ca-shell .ca-btn:active { background: var(--ca-act-press); }
+.ca-shell .ca-btn:disabled, .ca-shell .ca-btn[aria-disabled='true'] {
+  opacity: .4; cursor: not-allowed; background: var(--ca-act);
+}
+.ca-shell .ca-btn-ghost { background: transparent; color: var(--ca-ink); border-color: var(--ca-line-strong); }
+.ca-shell .ca-btn-ghost:hover { background: var(--ca-sunk); border-color: var(--ca-ink); }
+.ca-shell .ca-btn-ghost:disabled { background: transparent; border-color: var(--ca-line-strong); }
+.ca-shell .ca-btn-sm { padding: 4px 10px; font-size: 12.5px; }
+
+/* A text button: sign out, close. */
+.ca-shell .ca-quiet {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--ca-muted);
+  font-size: 12.5px; font-weight: 500;
+  transition: background-color .15s ease, color .15s ease;
+}
+.ca-shell .ca-quiet:hover { background: var(--ca-sunk); color: var(--ca-ink); }
+.ca-shell .ca-quiet:disabled { background: transparent; color: var(--ca-muted); cursor: not-allowed; }
+
+/* An icon-only control: the rail toggle, and sign-out once the rail is shut. */
+.ca-shell .ca-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto;
+  width: 28px; height: 28px; border-radius: 6px;
+  background: transparent; border: 0; color: var(--ca-muted);
+  transition: background-color .15s ease, color .15s ease;
+}
+.ca-shell .ca-icon-btn:hover { background: var(--ca-sunk); color: var(--ca-ink); }
+
+/* ── the rail, open and shut ──────────────────────────────────────────────
+   Collapsed removes nothing: every destination stays as an icon and every
+   label stays in the DOM as sr-only. Below md the rail does not render (the
+   nav is a drawer). */
+.ca-shell .ca-rail { width: 210px; transition: width .18s ease; }
+.ca-shell .ca-rail[data-collapsed='true'] { width: 60px; }
+@media (prefers-reduced-motion: reduce) { .ca-shell .ca-rail { transition: none; } }
+
+.ca-shell .ca-nav-item {
+  display: block;
+  padding: 6px 10px; border-radius: 6px;
+  color: var(--ca-muted); font-size: 13.5px; font-weight: 500; text-decoration: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+.ca-shell .ca-rail[data-collapsed='true'] .ca-nav-item {
+  display: flex; align-items: center; justify-content: center;
+  height: 38px; padding: 0;
+}
+
+/* The company logo's slot, drawn as an obvious placeholder. */
+.ca-shell .ca-mark {
+  display: block; flex: 0 0 auto;
+  width: 24px; height: 24px; border-radius: 5px;
+  border: 1px dashed var(--ca-line-strong);
+  background: transparent;
+}
+.ca-shell .ca-wordmark { font-size: 15px; font-weight: 700; letter-spacing: -0.012em; color: var(--ca-ink); }

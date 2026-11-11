@@ -2,6 +2,7 @@ import { createServerClient } from '@/lib/supabase/server'
 import { getAdminScope } from '@/lib/admin-scope'
 import AdminSidebar from '@/components/admin/AdminSidebar'
 import SuspendedLock from '@/components/admin/SuspendedLock'
+import { workspaceEnabled } from '@/lib/operator/enabled'
 
 function billingNotice(
   status: string | undefined,
@@ -65,10 +66,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const scope = await getAdminScope()
+  // The Workspace add-on link. False for everyone without it, so the sidebar is unchanged for them.
+  const workspace = scope.type === 'tenant' && (await workspaceEnabled())
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
-      <AdminSidebar userEmail={user.email ?? ''} mode={scope.type} />
+      <AdminSidebar userEmail={user.email ?? ''} mode={scope.type} workspace={workspace} />
       <main className="flex-1 overflow-y-auto">
         {notice && (
           <div
