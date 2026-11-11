@@ -86,6 +86,23 @@ export function adminScopeFromHost(hostHeader: string | null | undefined): Admin
   return null
 }
 
+/**
+ * The admin host a company's admins must use, derived from the host the
+ * request arrived on (so dev stays on `.localhost` and keeps its port).
+ * Auth cookies are host-only, so a session minted on one admin host is NOT
+ * visible on another — callers must send users here BEFORE they sign in
+ * (the login page does), never rely on a post-login redirect carrying the session.
+ */
+export function adminHostForSlug(slug: string, currentHost: string | null | undefined): string {
+  const raw = (currentHost ?? '').toLowerCase()
+  const [hostname, port] = raw.split(':')
+  const isLocal =
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost')
+  return isLocal
+    ? `${slug}.admin.localhost${port ? `:${port}` : ''}`
+    : `${slug}.admin.${TENANT_ROOT_DOMAIN}`
+}
+
 export function isValidCompanySlug(slug: string): boolean {
   return (
     COMPANY_SLUG_PATTERN.test(slug) &&

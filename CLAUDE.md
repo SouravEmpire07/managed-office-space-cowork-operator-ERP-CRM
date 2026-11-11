@@ -237,7 +237,14 @@ Multi-Tenant (READ before touching routing, proxy, RLS, or SEO)
   company's admin (covered by the one-time Vercel wildcard `*.admin.xploresft.com` —
   the `admin.{slug}.*` form is parsed too but needs an explicit per-slug Vercel
   domain, so don't rely on it). proxy.ts guardAdmin redirects a company admin on
-  the wrong host to their own host; on a tenant host every admin list query must
+  the wrong host to their own host; ADMIN HOST SWITCH LOSES THE SESSION: Supabase
+  auth cookies are host-only, so a session minted on `localhost`/platform host is
+  invisible on `{slug}.admin.*`. `/admin/login` therefore relocates a company admin
+  to `adminHostForSlug()` (lib/tenant.ts) BEFORE step 2 mints the cookie (ephemeral
+  step-1 client, `?relocated=1` notice); guardAdmin's wrong-host redirect targets that
+  host's /admin/login, never /admin/projects. Also the login page's ephemeral client
+  must pass `db:{schema:V1_SCHEMA}` — `admins` lives in `archive`, not `public`.
+  On a tenant host every admin list query must
   ALSO filter by the host company (`getAdminScope()` in lib/admin-scope.ts) because
   a super's RLS sees all companies. Bare `localhost:3000/admin` = platform scope.
 - Wildcard DNS `*.xploresft.com` → this Vercel project makes new subdomains work

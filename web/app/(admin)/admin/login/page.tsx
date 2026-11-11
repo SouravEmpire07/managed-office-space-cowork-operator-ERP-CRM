@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@supabase/supabase-js'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
+import { adminHostForSlug, adminScopeFromHost } from '@/lib/tenant'
 import type { Database } from '@/types/database'
 
 type Step = 'credentials' | 'otp'
@@ -15,13 +17,22 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  // Super-user accounts (public.admins.otp_bypass = true) skip the real email OTP:
+  // Super-user accounts (admins.otp_bypass = true) skip the real email OTP:
   // the OTP screen is shown as a placeholder and any input logs them in. Every
   // other admin (otp_bypass = false, the default for newly created accounts) must
   // enter the genuine 6-digit code emailed by Supabase.
   const [bypassOtp, setBypassOtp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Set when we arrived here because the admin signed in on another admin host
+  // (?relocated=1): the company whose admin host this is, for the notice.
+  const [relocatedTo, setRelocatedTo] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('relocated')) return
+    const scope = adminScopeFromHost(window.location.host)
+    setRelocatedTo(scope?.type === 'tenant' ? scope.slug : 'this company')
+  }, [])
 
   // Step 1: validate the password WITHOUT establishing a browser session, look up
   // whether this admin bypasses OTP, then (for normal admins) email a 6-digit code.
@@ -34,10 +45,13 @@ export default function AdminLoginPage() {
 
     // Ephemeral, non-persisting client: signs in to check the password but never
     // writes auth cookies. Whatever session it mints lives only in memory.
+    // Same `archive` schema as every other client in the app (lib/supabase/schema.ts):
+    // the default `public` schema has no `admins` table, so the lookups below
+    // would silently return nothing and every admin would be forced through OTP.
     const ephemeral = createClient<Database>(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } }
+      { db: { schema: V1_SCHEMA }, auth: { persistSession: false, autoRefreshToken: false } }
     )
 
     const { data: signIn, error: pwError } = await ephemeral.auth.signInWithPassword({
@@ -50,14 +64,48 @@ export default function AdminLoginPage() {
       return
     }
 
-    // Read this admin's own row (RLS: admins_self_select) to learn the OTP-bypass flag.
+    // Read this admin's own row (RLS: admins_self_select) to learn the OTP-bypass
+    // flag and which company (if any) they manage.
     const { data: adminRow } = await ephemeral
       .from('admins')
-      .select('otp_bypass')
+      .select('otp_bypass, company_id')
       .eq('id', signIn.user.id)
       .eq('is_active', true)
       .maybeSingle()
-    const canBypass = adminRow?.otp_bypass === true
+
+    if (!adminRow) {
+      // Valid credentials but not an active admin: proxy.ts would bounce every
+      // admin page back here anyway, so say so instead of looping silently.
+      await ephemeral.auth.signOut()
+      setError('This account is not an active admin.')
+      setLoading(false)
+      return
+    }
+
+    // A company admin must sign in on THEIR company's admin host. The session
+    // cookie is host-only, so if we minted it here and let proxy.ts redirect
+    // them afterwards they would arrive at the right host signed out (and be
+    // shown this form again). Relocate now, before any session exists.
+    if (adminRow.company_id !== null) {
+      const { data: ownCompany } = await ephemeral
+        .from('companies')
+        .select('slug')
+        .eq('id', adminRow.company_id)
+        .maybeSingle()
+      const ownSlug = ownCompany?.slug
+      const scope = adminScopeFromHost(window.location.host)
+      const onWrongHost =
+        !!scope &&
+        (scope.type === 'platform' || (scope.type === 'tenant' && scope.slug !== ownSlug))
+      if (onWrongHost && ownSlug) {
+        await ephemeral.auth.signOut()
+        const target = adminHostForSlug(ownSlug, window.location.host)
+        window.location.assign(`${window.location.protocol}//${target}/admin/login?relocated=1`)
+        return // keep `loading` on while the browser navigates away
+      }
+    }
+
+    const canBypass = adminRow.otp_bypass === true
     setBypassOtp(canBypass)
 
     await ephemeral.auth.signOut()
@@ -148,6 +196,13 @@ export default function AdminLoginPage() {
             <>
               <h1 className="text-xl font-semibold text-gray-900 mb-1">Admin Login</h1>
               <p className="text-sm text-gray-400 mb-6">Admin Dashboard</p>
+
+              {relocatedTo && (
+                <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Your account manages <span className="font-medium">{relocatedTo}</span>, so
+                  sign-in moved to its admin address. Please enter your credentials again here.
+                </p>
+              )}
 
               <form onSubmit={handleCredentials} className="space-y-4">
                 <div>

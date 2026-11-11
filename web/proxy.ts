@@ -1,7 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { Database } from '@/types/database'
-import { companySlugFromHost, isMarketingHost, adminScopeFromHost, type AdminScope } from '@/lib/tenant'
+import {
+  companySlugFromHost,
+  isMarketingHost,
+  adminScopeFromHost,
+  adminHostForSlug,
+  type AdminScope,
+} from '@/lib/tenant'
 
 // ─────────────────────────────────────────────────────────────────────────
 // Host-based routing (multi-tenant).
@@ -96,6 +102,10 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
   // for that company's admins (supers may browse any tenant host). A company
   // admin on the wrong host is sent to their own admin host — not an error
   // page, since the usual cause is a bookmarked/typed URL.
+  // The session cookie is host-only and does NOT follow them, so the target is
+  // that host's /admin/login (which forwards a signed-in admin onwards). The
+  // login page itself relocates company admins BEFORE minting a session, so
+  // this branch is only reached by stale sessions / typed URLs.
   if (!isPublicAuthPage && admin.company_id !== null) {
     const { data: ownCompany } = await supabase
       .from('companies')
@@ -107,12 +117,9 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
       scope.type === 'platform' || (scope.type === 'tenant' && scope.slug !== ownSlug)
     if (onWrongHost && ownSlug) {
       const url = request.nextUrl.clone()
-      const [, port] = (request.headers.get('host') ?? '').split(':')
-      const isLocalHost = (request.headers.get('host') ?? '').includes('localhost')
-      url.host = isLocalHost
-        ? `${ownSlug}.admin.localhost${port ? `:${port}` : ''}`
-        : `${ownSlug}.admin.${process.env.NEXT_PUBLIC_TENANT_ROOT_DOMAIN ?? 'xploresft.com'}`
-      url.pathname = '/admin/projects'
+      url.host = adminHostForSlug(ownSlug, request.headers.get('host'))
+      url.pathname = '/admin/login'
+      url.search = '?relocated=1'
       return NextResponse.redirect(url)
     }
     if (onWrongHost) {
