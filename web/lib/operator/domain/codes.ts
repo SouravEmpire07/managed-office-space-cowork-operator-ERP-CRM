@@ -6,7 +6,6 @@ export function floorCode(building: Building | undefined, floor: Floor): string 
   return `${building ? building.code : '?'}-F${label}`;
 }
 
-/** Best guess at a document's category from its name (and optional text). Demo: `guessCategory`. */
 /**
  * Order floor codes ("BLR001-F01") building first, then floor. The building part is compared
  * literally: with numeric collation "BLR001" and "BLR01" are the same number, so two buildings'
@@ -19,6 +18,7 @@ export function compareFloorCodes(a: string, b: string): number {
   return ab.localeCompare(bb, 'en', { sensitivity: 'base' }) || af.localeCompare(bf, 'en', { numeric: true, sensitivity: 'base' });
 }
 
+/** Best guess at a document's category from its name (and optional text). Demo: `guessCategory`. */
 export function guessCategory(fileName: string, text = ''): DocCategory {
   const t = `${fileName} ${text.slice(0, 400)}`.toLowerCase();
   if (/lease|rent agreement|leave and licen/.test(t)) return 'Lease agreement';
