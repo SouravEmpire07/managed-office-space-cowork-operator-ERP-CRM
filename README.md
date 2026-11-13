@@ -14,7 +14,7 @@ Built by Xplore SFT. The first customer is **NAVA by Xsquared**.
 | **Admin dashboard** | The company's staff | Add projects and plots, draw plot outlines on the site plan, pin the plan on the map, set prices, upload photos and documents, and see every lead and booking. |
 | **Workspace (Operator Dashboard)** | Companies that run managed offices | Buildings, floors, clients, agreements, landlord leases, costs, occupancy, revenue against target, finance reports, PDF/Excel exports, Excel import and data-quality checks. Switched on per company. |
 | **Platform admin** | Xplore SFT | Create companies, manage their subscriptions, and see BookSFT sales leads. |
-| **BookSFT landing page** | Prospective customers | The marketing page for the product itself (`/booksft`). |
+| **BookSFT landing page** | Prospective customers | The marketing page for the product itself, at `booksft.xploresft.com` (`booksft.localhost:3000` on your computer). |
 
 ### One app, many companies
 
@@ -26,7 +26,7 @@ nava.admin.xploresft.com      → NAVA's admin dashboard
 admin.booksft.xploresft.com   → Xplore SFT's platform admin
 ```
 
-Creating a company in the platform admin is all it takes: its site is live straight away at its own address. Each company only ever sees its own data. The database enforces this, not just the screens.
+Creating a company in the platform admin is all it takes: its site is live straight away at its own address. Each company sees only its own data. For company admins the database itself enforces this (row-level security). Public pages always filter by company.
 
 ---
 
@@ -104,7 +104,7 @@ A few rules keep the numbers honest:
 │   │   └── operator/       All Workspace logic, maths and its tests
 │   ├── proxy.ts            Works out the company from the web address and protects /admin
 │   └── .env.example        The list of settings the app needs
-├── supabase/migrations/    Database changes for the Workspace tables
+├── supabase/migrations/    Database changes (mostly the Workspace tables)
 ├── docs/                   Design notes, database schema, API design
 ├── .github/workflows/      Automatic checks on every push (CI)
 └── CLAUDE.md               Detailed rules and gotchas for developers
@@ -157,14 +157,15 @@ When the app starts it logs any setting that is missing. Never commit real value
 
 ## Checks before you push
 
-These are the same checks GitHub runs automatically on every push:
+GitHub runs these checks automatically on every push. Run them yourself first:
 
 ```bash
 cd web
-pnpm typecheck   # TypeScript has no errors
-pnpm lint        # 0 errors required (warnings are allowed)
-pnpm test        # all tests pass, including the golden money tests
-pnpm build       # production build succeeds
+pnpm typecheck                        # TypeScript has no errors
+pnpm lint                             # 0 errors required (warnings are allowed)
+pnpm test                             # all tests pass, including the golden money tests
+pnpm audit --prod --audit-level high  # no serious security advisories in dependencies
+pnpm build                            # production build succeeds
 ```
 
 Two things to watch:
