@@ -24,7 +24,7 @@ In the app it is called **Workspace**. It lives at `/admin/workspace` and is swi
 
 | Word | Meaning |
 |---|---|
-| **Building** | A centre you operate, for example *GTP, Bengaluru*. |
+| **Building** | A centre you operate, for example *Indiranagar One, Bengaluru*. |
 | **Floor** | A floor in a building. It has **total seats** (capacity) and **billable seats** (the seats you can actually sell). |
 | **Landlord lease** | Your rental contract with the building owner: rent, CAM, start date, lock-in period, notice period and yearly escalation. A building can have more than one. |
 | **Lock-in** | The period when nobody can walk away from a contract. It ends on the lease or agreement start date plus the lock-in months. |
@@ -51,6 +51,7 @@ In the app it is called **Workspace**. It lives at `/admin/workspace` and is swi
 | **Excel import** | Upload a client sheet. Every row is checked and shown with its Excel row number before anything is saved. Bad rows are skipped, never half-saved. |
 | **Data quality** | Missing or inconsistent data, each item with what to fix and a link to the place to fix it. |
 | **Storage and safety** | Audit log of every change, import and export, plus built-in self-checks. |
+| **Requirements map** | Which screen covers each item in the original requirements. |
 
 **The filter bar** at the top offers *As of* date, City, Building, Stages and Search. Each screen shows only the filters it actually uses. The filters are kept in the web address, so a link opens with the same view, and exports print the filters they used.
 
@@ -62,7 +63,7 @@ In the app it is called **Workspace**. It lives at `/admin/workspace` and is swi
 
 | Figure | How it is calculated |
 |---|---|
-| **Billable seats** (building) | Sum of the billable seats on its floors |
+| **Billable seats** (building) | Sum of the billable seats on its leasable floors (floors with no billable seats recorded are left out and flagged in Data quality) |
 | **Occupancy** | Occupied seats ÷ billable seats |
 | **Monthly value** (agreement) | Seats × price per seat (a quarterly price is divided by 3) |
 | **Current revenue** | Monthly value of agreements that are signed and in force today. Building and finance screens also add charges and parking revenue. |
@@ -71,7 +72,7 @@ In the app it is called **Workspace**. It lives at `/admin/workspace` and is swi
 | **Contribution** | Revenue − landlord cost − operating costs |
 | **Margin** | Contribution ÷ revenue |
 | **Break-even occupancy** | Total monthly cost ÷ (billable seats × average price per seat) |
-| **Lock-in end** | Start date + lock-in months. If that month is shorter, it falls on the month's last day: 31 Jan + 1 month = 28 Feb. |
+| **Lock-in end** | Start date + lock-in months. If that month is shorter, it falls on the month's last day: 31 Jan + 1 month = 28 Feb (29 Feb in a leap year). |
 
 Change the **As of** date to see any of these on a past or future day.
 
@@ -92,13 +93,14 @@ Change the **As of** date to see any of these on a past or future day.
 | **Company member** | View everything. Read-only. |
 | **Platform staff** (Xplore SFT) | View and edit any company's Workspace, from that company's admin address. |
 
-Someone gets access through an active row in the `members` table. Each company's data is kept apart by row-level security in the database, so one company can never read or change another's. If a company's subscription is paused, its Workspace locks but the data is kept.
+Someone gets access through an active row in the `members` table. Each company's data is kept apart by row-level security in the database, so one company can never read or change another's. If a company's subscription is anything other than **active** (for example on trial, past due or suspended), its Workspace locks for that company's people. The data is kept, and platform staff can still open it.
 
 ---
 
 ## Switching it on for a company
 
-1. **Apply the database migrations** in [`supabase/migrations/`](supabase/migrations/), in order. They create the `op_*` tables, the database guards, row-level security, the audit log and the save/import functions.
+1. **Apply the database migrations** in [`supabase/migrations/`](supabase/migrations/), in order (the `*_operator_*` files). They add the `op_*` tables, the database guards, row-level security, audit triggers and the save/import functions.
+   They build on the main BookSFT database, so the `public` schema must already have `companies`, `company_subscriptions`, `members` and `activity_log`, and the helper functions in the `private` schema. On a blank Supabase project they will fail.
 2. **Turn it on:** set `operator_enabled = true` on the company's row in `company_subscriptions`.
 3. **Give people access:** add a row to `members` for each person, linked to their login, with `is_active = true`. Set `is_owner = true` for those who should be able to edit.
 
@@ -108,7 +110,7 @@ The **Workspace** link then appears in that company's admin sidebar. Until all t
 
 ## Run it on your computer
 
-**You need:** Node.js 22, pnpm 12, and a Supabase project with the migrations above applied.
+**You need:** Node.js 22, pnpm 12, and access to the BookSFT Supabase database (or a copy of it) with the Workspace migrations applied.
 
 ```bash
 cd web
