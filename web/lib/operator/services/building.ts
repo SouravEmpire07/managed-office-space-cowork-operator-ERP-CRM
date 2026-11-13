@@ -40,16 +40,16 @@ export function buildingView(s: Snapshot, f: Filters, buildingId: string, tab: B
   const costs = s.costs.filter((o) => o.buildingId === b.id);
 
   const stats = [
-    stat('Rentable workstations', 'num', st.rent || null, { sub: `${st.validN} of ${st.leasable} leasable floors have capacity` }),
+    stat('Billable seats', 'num', st.rent || null, { sub: `${st.validN} of ${st.leasable} leasable floors have capacity` }),
     stat('Occupied', 'num', st.occValid, { tone: 'occ', sub: st.occPct != null ? pctf(st.occPct) : NOT_AVAILABLE }),
     stat('Available now', 'num', st.available),
     stat('Revenue / month', 'money', fin.rev, {
       sub: `${fin.potential ? `${pctf(fin.rev / fin.potential)} of target` : ''}${fin.revenueComplete ? '' : ' · unpriced agreement'}`,
     }),
     stat('Target revenue / month', 'money', fin.potential, {
-      sub: fin.potential != null ? `${count(b.totalSeats)} seats × ${inr(b.targetPrice)}` : 'Add total seats and target price',
+      sub: fin.potential != null ? `${count(st.rent)} billable seats × ${inr(b.targetPrice)}` : 'Add floors with billable seats and a target price',
     }),
-    stat('Contribution / month', 'money', fin.contrib, { sub: fin.contrib != null ? `${pctf(fin.margin)} margin` : fin.contribWhy }),
+    stat('Contribution / month', 'money', fin.contrib, { sub: fin.contrib == null ? fin.contribWhy : fin.margin != null ? `${pctf(fin.margin)} margin` : 'no revenue yet, so no margin' }),
   ];
 
   const tables: Table[] = [];
@@ -58,8 +58,8 @@ export function buildingView(s: Snapshot, f: Filters, buildingId: string, tab: B
       id: `floors-${b.id}`,
       title: `Floors ${b.code}`,
       headers: [
-        { label: 'Code' }, { label: 'Label' }, { label: 'Total seats', numeric: true }, { label: 'Rental seats', numeric: true },
-        { label: 'Target seats', numeric: true }, { label: 'Chargeable sq ft', numeric: true }, { label: 'Carpet sq ft', numeric: true },
+        { label: 'Code' }, { label: 'Floor' }, { label: 'Total seats (capacity)', numeric: true }, { label: 'Billable seats', numeric: true },
+        { label: 'Target seats (budget)', numeric: true }, { label: 'Chargeable (sq ft)', numeric: true }, { label: 'Carpet (sq ft)', numeric: true },
         { label: 'Occupied', numeric: true }, { label: 'Committed', numeric: true }, { label: 'Pipeline', numeric: true },
         { label: 'Available', numeric: true }, { label: 'Occupancy', numeric: true }, { label: 'Revenue / month', numeric: true },
       ],
@@ -83,7 +83,7 @@ export function buildingView(s: Snapshot, f: Filters, buildingId: string, tab: B
       headers: [
         { label: 'Landlord' }, { label: 'Start' }, { label: 'End' }, { label: 'Lock-in (months)', numeric: true },
         { label: 'Notice (months)', numeric: true }, { label: 'Rent / month', numeric: true }, { label: 'CAM / month', numeric: true },
-        { label: 'Escalation %', numeric: true }, { label: 'In force' },
+        { label: 'Escalation (%)', numeric: true }, { label: 'In force' },
       ],
       rows: leases.map((l) => ({
         id: l.id,
@@ -110,7 +110,7 @@ export function buildingView(s: Snapshot, f: Filters, buildingId: string, tab: B
     tables.push({
       id: `bclients-${b.id}`,
       title: 'Clients in building',
-      headers: [{ label: 'Client' }, { label: 'Alias' }, { label: 'Floor' }, { label: 'Stage' }, { label: 'Seats', numeric: true }, { label: 'From' }, { label: 'To' }],
+      headers: [{ label: 'Client' }, { label: 'Code' }, { label: 'Floor' }, { label: 'Stage' }, { label: 'Seats', numeric: true }, { label: 'From' }, { label: 'To' }],
       rows: s.allocations.filter((x) => fids.has(x.floorId)).map((x) => {
         const a = byId(s.agreements, x.agreementId)!;
         const cl = byId(s.clients, a.clientId)!;
@@ -131,7 +131,7 @@ export function buildingView(s: Snapshot, f: Filters, buildingId: string, tab: B
     buildingStats: st,
     fin,
     price: seatPrice(s, b, dt),
-    lockin: lockinStatusOf(b, dt),
+    lockin: lockinStatusOf(s, b, dt),
     floorStack: fs.map((fl) => ({ floor: fl, code: floorCode(b, fl), stats: floorStats(s, fl, dt) })),
     counts: { floors: fs.length, leases: leases.length, costs: costs.length },
   };

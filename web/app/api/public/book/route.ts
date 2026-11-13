@@ -130,85 +130,85 @@ async function handlePOST(request: NextRequest) {
     ? `${basePickupNote} | ${noteTags.join(" | ")}`
     : basePickupNote;
 
-  // ── Xbot Supabase project (leads / lead_engagements) — primary write ──────────
-  const admin = createClient(
-    process.env.XBOT_SUPABASE_URL!,
-    process.env.XBOT_SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
+  // ── PDIM DB (site_visit_bookings) — source of truth, must succeed ────────────
+  // Saved FIRST so a CRM outage or missing XBOT_* config can never lose a booking
+  // (CLAUDE.md: "Never block lead submission on CRM push failure").
+  const { error: pdimErr } = await pdim
+    .from("site_visit_bookings")
+    .insert({
+      name: name.trim(),
+      phone,
+      preferred_date: date,
+      preferred_time_slot: timeSlot(time),
+      project_id: projectId,
+      company_id: companyId,
+    });
 
-  // ── Upsert by phone ───────────────────────────────────────────────────────────
-  const { data: existing } = await admin
-    .from("leads")
-    .select("id")
-    .eq("phone", phone)
-    .maybeSingle();
-
-  let leadId: string;
-
-  if (existing) {
-    const { error } = await admin
-      .from("leads")
-      .update({
-        status: "SITE_VISIT_SCHEDULED",
-        callback_date: date,
-        callback_time: timeLabel(time),
-        ...(email?.trim() ? { email: email.trim() } : {}),
-        last_interaction_at: new Date().toISOString(),
-      })
-      .eq("id", existing.id);
-
-    if (error) {
-      console.error("Book update error:", error.message);
-      return NextResponse.json({ error: "Booking failed. Please try again." }, { status: 500 });
-    }
-    leadId = existing.id;
-  } else {
-    const { data: inserted, error } = await admin
-      .from("leads")
-      .insert({
-        name: name.trim(),
-        phone,
-        email: email?.trim() || null,
-        status: "SITE_VISIT_SCHEDULED",
-        callback_date: date,
-        callback_time: timeLabel(time),
-      })
-      .select("id")
-      .single();
-
-    if (error || !inserted) {
-      console.error("Book insert error:", error?.message);
-      return NextResponse.json({ error: "Booking failed. Please try again." }, { status: 500 });
-    }
-    leadId = inserted.id;
+  if (pdimErr) {
+    console.error("Book PDIM insert error:", pdimErr.message);
+    return NextResponse.json({ error: "Booking failed. Please try again." }, { status: 500 });
   }
 
-  // ── Record pickup info as engagement note ─────────────────────────────────────
-  await admin.from("lead_engagements").insert({
-    lead_id: leadId,
-    engagement_type: "new_lead",
-    outcome: "positive",
-    notes: pickupNote,
-  });
+  // ── Xbot CRM (leads / lead_engagements) — best-effort, never blocks the booking ─
+  if (process.env.XBOT_SUPABASE_URL && process.env.XBOT_SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const xbot = createClient(
+        process.env.XBOT_SUPABASE_URL,
+        process.env.XBOT_SUPABASE_SERVICE_ROLE_KEY,
+        { auth: { autoRefreshToken: false, persistSession: false } }
+      );
 
-  // ── PDIM Supabase project (site_visit_bookings) — additional write ────────────
-  // Best-effort: a failure here must not lose a booking already saved in xbot.
-  try {
-    const { error: pdimErr } = await pdim
-      .from("site_visit_bookings")
-      .insert({
-        name: name.trim(),
-        phone,
-        preferred_date: date,
-        preferred_time_slot: timeSlot(time),
-        project_id: projectId,
-        company_id: companyId,
-      });
+      // Upsert by phone
+      const { data: existing, error: lookupErr } = await xbot
+        .from("leads")
+        .select("id")
+        .eq("phone", phone)
+        .maybeSingle();
+      if (lookupErr) throw lookupErr;
 
-    if (pdimErr) console.error("Book PDIM insert error:", pdimErr.message);
-  } catch (e) {
-    console.error("Book PDIM insert threw:", e);
+      let leadId: string | null = null;
+      if (existing) {
+        const { error } = await xbot
+          .from("leads")
+          .update({
+            status: "SITE_VISIT_SCHEDULED",
+            callback_date: date,
+            callback_time: timeLabel(time),
+            ...(email?.trim() ? { email: email.trim() } : {}),
+            last_interaction_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+        if (error) throw error;
+        leadId = existing.id;
+      } else {
+        const { data: inserted, error } = await xbot
+          .from("leads")
+          .insert({
+            name: name.trim(),
+            phone,
+            email: email?.trim() || null,
+            status: "SITE_VISIT_SCHEDULED",
+            callback_date: date,
+            callback_time: timeLabel(time),
+          })
+          .select("id")
+          .single();
+        if (error) throw error;
+        leadId = inserted?.id ?? null;
+      }
+
+      // Record pickup info as engagement note
+      if (leadId) {
+        await xbot.from("lead_engagements").insert({
+          lead_id: leadId,
+          engagement_type: "new_lead",
+          outcome: "positive",
+          notes: pickupNote,
+        });
+      }
+    } catch (e) {
+      console.error("Book xbot sync failed:", e);
+    }
   }
 
   return NextResponse.json({ ok: true });

@@ -3,7 +3,7 @@ import KeyFigures from '@/components/operator/KeyFigures';
 import { PageHead } from '@/components/operator/Page';
 import Tabs from '@/components/operator/Tabs';
 import { lakh, pct } from '@/lib/operator/domain/format';
-import { filterLine, serialiseFilters } from '@/lib/operator/filters';
+import { filterControlsFor, filterLine, serialiseFilters } from '@/lib/operator/filters';
 import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace, tabOf } from '@/lib/operator/server';
@@ -16,7 +16,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const TAB_LABEL: Record<ReportsTab, string> = { fin: 'Building financials', occ: 'Occupancy by floor', pipe: 'Committed and pipeline' };
 const TABLE_HEADING: Record<ReportsTab, string> = { fin: 'Financials by building (monthly)', occ: 'Occupancy by floor', pipe: 'Signed future starts and pipeline' };
 const FOOTNOTE: Partial<Record<ReportsTab, string>> = {
-  occ: 'Floors without a valid rentable capacity show "not available" and are left out of occupancy totals.',
+  occ: 'Floors without billable seats recorded show "not available" and are left out of occupancy totals.',
   pipe: 'Signed future starts are committed but not current revenue. Pipeline is never contracted and is never added to revenue.',
 };
 
@@ -27,7 +27,7 @@ export default async function ReportsPage({ searchParams }: Props) {
   const tab = tabOf(sp.tab, REPORT_TABS, 'fin');
   const v = reportsView(ws.snapshot, ws.filters, tab);
   const qs = serialiseFilters(ws.filters, ws.today);
-  const line = filterLine(ws.filters, ws.snapshot);
+  const line = filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.reports(), tab));
   const max = Math.max(1, ...v.breakdown.map((x) => x.fin.rev));
   return (
     <div className="op-page">

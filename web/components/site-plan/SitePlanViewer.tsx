@@ -9,6 +9,7 @@ import FilterBar, { STATUS_COLOR, areaBucketKey, sortAreaBuckets, priceScale, ty
 import PlotPopup from './PlotPopup'
 import { normalizePolygon, roundedPolygonPath } from './geometry'
 import { dimensionKey, type PlotStatus, type SitePlanPlot, type SitePlanProject } from './types'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 
 interface Props {
   project: SitePlanProject
@@ -277,7 +278,7 @@ export default function SitePlanViewer({
       .channel(`siteplan-${project.id}`)
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'plots', filter: `project_id=eq.${project.id}` },
+        { event: 'UPDATE', schema: V1_SCHEMA, table: 'plots', filter: `project_id=eq.${project.id}` },
         (payload) => {
           const row = payload.new as { id: string; status: PlotStatus }
           if (!row?.id) return
@@ -898,7 +899,14 @@ export default function SitePlanViewer({
           />
         )}
 
-        <div style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {/* Overlay controls: stop pointerdown so the viewport's setPointerCapture
+            can't swallow the click (CLAUDE.md gotcha), and stop dblclick so a
+            quick double-tap on "+" doesn't hit the viewport's reset-view. */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 14, display: 'flex', flexDirection: 'column', gap: 8 }}
+        >
           {isMobile && (
             <>
               <button onClick={() => tiltBy(10)} aria-label="Tilt up" style={viewerControlStyle}>

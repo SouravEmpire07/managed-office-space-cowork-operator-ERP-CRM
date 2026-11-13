@@ -1,5 +1,5 @@
 import { monthlyValue } from '../domain/attribution';
-import { addMonths } from '../domain/dates';
+import { addMonths, lockinEndFrom } from '../domain/dates';
 import { type FinanceData, financeData } from '../domain/finance';
 import { lakh, pct as pctf } from '../domain/format';
 import { byId } from '../domain/lookup';
@@ -73,7 +73,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
       href: routes.building(r.building.id),
       cells: [
         text(r.building.name), money(r.fin.rev), money(r.fin.potential), pct(r.fin.potential ? r.fin.rev / r.fin.potential : null),
-        money(r.cost.rent), money(r.cost.src === 'building' ? null : r.cost.cam), money(r.cost.parking), money(r.cost.opsTotal),
+        money(r.cost.rent), money(r.cost.cam), money(r.cost.parking), money(r.cost.opsTotal),
         money(r.totalCost), money(r.fin.contrib), pct(r.fin.margin),
       ],
     }));
@@ -84,7 +84,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
       id: 'fin-pnl',
       title: 'Profit and loss by building',
       headers: [
-        { label: 'Building' }, { label: 'Revenue', numeric: true }, { label: 'Target revenue', numeric: true }, { label: 'Achieved', numeric: true },
+        { label: 'Building' }, { label: 'Revenue', numeric: true }, { label: 'Target revenue', numeric: true }, { label: '% of target', numeric: true },
         { label: 'Landlord rent', numeric: true }, { label: 'CAM', numeric: true }, { label: 'Parking cost', numeric: true },
         { label: 'Operating costs', numeric: true }, { label: 'Total costs', numeric: true }, { label: 'Contribution', numeric: true }, { label: 'Margin', numeric: true },
       ],
@@ -101,7 +101,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
       headers: [
         { label: 'Building' }, { label: 'Avg price / seat', numeric: true }, { label: 'Target price / seat', numeric: true },
         { label: 'Price vs target', numeric: true }, { label: 'Revenue / occupied seat', numeric: true }, { label: 'Cost / rentable seat', numeric: true },
-        { label: 'Rent / sq ft', numeric: true }, { label: 'Occupancy', numeric: true }, { label: 'Break-even occupancy', numeric: true }, { label: 'Headroom', numeric: true },
+        { label: 'Rent / sq ft', numeric: true }, { label: 'Occupancy', numeric: true }, { label: 'Break-even occupancy', numeric: true }, { label: 'Headroom over break-even', numeric: true },
       ],
       rows: F.rows.map((r) => {
         const headroom = r.breakeven != null && r.stats.occPct != null ? r.stats.occPct - r.breakeven : null;
@@ -126,7 +126,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
         cells: [
           text(byId(s.clients, a.clientId)?.name), text(bl), money(v), money(a.deposit),
           decimal(a.deposit != null && v ? a.deposit / v : null), decimal(a.escalationPct), date(ne),
-          date(a.lockinMonths ? addMonths(a.startDate, a.lockinMonths) : null), text(a.broker),
+          date(a.lockinMonths ? lockinEndFrom(a.startDate, a.lockinMonths) : null), text(a.broker),
           money(a.broker && a.brokerPct && v ? (v * 12 * a.brokerPct) / 100 : null),
         ],
       };
@@ -136,7 +136,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
       title: 'Deposits, escalations and brokerage',
       headers: [
         { label: 'Client' }, { label: 'Buildings' }, { label: 'Monthly value', numeric: true }, { label: 'Security deposit', numeric: true },
-        { label: 'Months covered', numeric: true }, { label: 'Escalation %', numeric: true }, { label: 'Next escalation' }, { label: 'Lock-in ends' },
+        { label: 'Deposit (months of rent)', numeric: true }, { label: 'Escalation (%)', numeric: true }, { label: 'Next escalation' }, { label: 'Lock-in ends' },
         { label: 'Broker' }, { label: 'Broker fee (est.)', numeric: true },
       ],
       rows,
@@ -150,7 +150,7 @@ export function financeView(s: Snapshot, f: Filters, tab: FinanceTab): FinanceVi
       title: '12-month forecast',
       headers: [
         { label: 'Month' }, { label: 'Contracted revenue', numeric: true }, { label: 'Pipeline (not contracted)', numeric: true },
-        { label: 'Costs', numeric: true }, { label: 'Contribution', numeric: true }, { label: 'Margin', numeric: true }, { label: 'Left out (data missing)' },
+        { label: 'Costs', numeric: true }, { label: 'Contribution', numeric: true }, { label: 'Margin', numeric: true }, { label: 'Buildings left out (missing data)' },
       ],
       rows: F.proj.map((p) => ({
         cells: [

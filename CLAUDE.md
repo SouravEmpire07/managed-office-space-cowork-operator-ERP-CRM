@@ -42,6 +42,8 @@ Core Stack
 Hard Rules
 - **⛔ CRITICAL: Do NOT push to git or Vercel unless the user explicitly tells you to in their message.** Even if work is complete, local testing passes, or the code is ready — wait for explicit instruction to deploy.
 - Never run `git push`, trigger Vercel deployments, or create PRs unless the user explicitly asks in that message.
+- Before EVERY `git push`, run the `pre-push-reviewer` subagent (`.claude/agents/pre-push-reviewer.md`)
+  and show the user its verdict. On DO NOT PUSH, stop and report; push only if the user then says to anyway.
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 - Never store Supabase session access tokens in localStorage or sessionStorage.
 - Never block lead submission on CRM push failure. Save to DB first.
@@ -213,6 +215,8 @@ Known Gotchas
   `window.pannellum` and exports NOTHING — `(await import('pannellum')).viewer` is undefined (this
   silently broke every 360 tour). Import for side effects, then read `window.pannellum`. Keep
   panoramas ≤ 4096 px wide: many phones cap WebGL textures at 4096 and refuse larger images.
+- Pricing MATH lives only in `lib/pricing.ts` (used by PlotForm, BulkEditModal, PlotPricing; pinned by
+  `lib/pricing.test.ts`). Never re-inline a copy of the formula in a component.
 - Pricing convention (`PlotPricing.tsx` is the ONLY live pricing component — via PlotDetailView
   and PlotPricingLive): `cost_per_sqft` is the BASE rate EXCLUDING premiums, base = rate × area,
   and `total_price` is the ALL-IN total (base + every `plot_charges` row). Facing/corner/park
@@ -309,6 +313,21 @@ Workspace (Operator Dashboard add-on, `/admin/workspace`)
   are applied to a database, the link stays hidden and `/admin/workspace` is a 404.
 - Money and occupancy maths are pinned by `lib/operator/__golden__` (`pnpm test`). Do not change
   a calculation without the golden file changing on purpose.
+- The filter bar shows ONLY the controls a screen's view reads (`filterControlsFor` in lib/operator/filters.ts,
+  keyed by path + ?tab). When a service starts/stops reading a filter, update it and filter-controls.test.ts.
+- Agreement `price_per_ws` is per BILLING PERIOD (monthlyValue divides a quarterly price by 3); the form
+  label follows the cycle and new agreements default to monthly — no cycle ⇒ revenue "not available".
+  Every lock-in end (landlord AND client) goes through `lockinEndFrom` (month-end clamped); never `addMonths`.
+  `filterLine` takes the screen's `filterControlsFor` set so exports never print filters the screen ignores.
+- ONE SOURCE OF TRUTH per figure. Rent, lease start and lock-in live ONLY on the landlord lease
+  (`headLease`/`buildingLockin` in domain/finance.ts: end = lease start + lock-in months via
+  `addMonthsClamped`); billable seats ONLY on the floors (`buildingStats().rent`); target revenue =
+  floors' billable seats × building target price. The building form shows these READ-ONLY and clears
+  the retired building copies (handover_rent, current_rent, total_seats, lockin_end, lockin_status,
+  avg_price, current_revenue) on save. Never reintroduce building-level inputs or finance fallbacks for
+  them — the typed copies disagreed with the lease/floors and skewed the P&L and targets. The document
+  scanner offers lease terms/seats as INFORMATION (`note()`), never as building fields. (Dev branch has
+  two orphan columns op_buildings.lease_start/lockin_months from a reverted design — safe to drop.)
 
 Current Public Routes (per company; company = the subdomain, invisible in the path)
 - `/` company landing.
@@ -320,6 +339,9 @@ Current Public Routes (per company; company = the subdomain, invisible in the pa
 - `/book?project=[project]` booking flow.
 
 Supabase Patterns
+- v1 tables live in the `archive` schema; `public` is v2's and has its OWN, different `companies`/`admins`
+  rows. EVERY v1 client (incl. ad-hoc `createServerClient` in proxy.ts) passes `db:{schema:V1_SCHEMA}`, and
+  Realtime `postgres_changes` must use `schema: V1_SCHEMA` — `'public'` silently subscribes to nothing.
 - Public cacheable reads: `createStaticClient()`.
 - Auth-aware server reads/API routes: `createServerClient()`.
 - Client components/admin CRUD: `createBrowserClient()`.
@@ -390,6 +412,18 @@ Useful Files
 - `web/types/database.ts`
 
 Verification
+- CI (`.github/workflows/ci.yml`) runs on every push: frozen install, `pnpm typecheck`, `pnpm lint`
+  (0 errors required; React-Compiler advisories are warnings), `pnpm test`, `pnpm audit --audit-level high`,
+  and a placeholder-env `pnpm build`. Run the same locally before pushing.
+- Route/proxy tests mock Supabase with `lib/test/fake-supabase.ts` (records call ORDER). Security-critical
+  behaviour (admin gate, DB-before-CRM, upload prefix isolation, wipe guard) is pinned there — keep it green.
+- `instrumentation.ts` logs missing env vars at boot (`lib/env-check.ts`); `/api/health` is the uptime probe
+  (up/down only — never add config or error detail to it). Document new env vars in `web/.env.example`.
+- The maplibre-gl advisory is ignored in `pnpm-workspace.yaml` ONLY because no `setHTML` popups exist;
+  CI enforces that. Upgrade maplibre-gl to >=6.4.1 before adding any HTML popup.
+- Do NOT add `"packageManager"` to web/package.json: pnpm 12 then writes a TWO-document lockfile
+  (a pnpm self-pin doc + the real one) that Vercel's installer may not read. The pnpm version is
+  pinned in `.github/workflows/ci.yml` (`pnpm/action-setup` `version:`) instead.
 - Prefer `pnpm.cmd build` on Windows if PowerShell blocks `pnpm.ps1`.
 - If build fails on Google Fonts/network, run `.\node_modules\.bin\tsc.CMD --noEmit` for TypeScript verification.
 - When starting dev server on Windows, check existing listeners first. Do not kill running servers unless the user asks.

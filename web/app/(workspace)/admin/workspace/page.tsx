@@ -25,7 +25,7 @@ export default async function WorkspaceOverview({ searchParams }: Props) {
     <div className="op-page">
       <PageHead
         title="Portfolio overview"
-        sub={`Occupancy and money across ${n} building${n === 1 ? '' : 's'} on ${fdate(ws.filters.asOf)}. Occupancy only counts floors with a valid rentable capacity.`}
+        sub={`Occupancy and money across ${n} building${n === 1 ? '' : 's'} on ${fdate(ws.filters.asOf)}. Occupancy only counts floors with billable seats recorded.`}
         actions={ws.canEdit ? <BuildingActions snapshot={ws.snapshot} companyId={ws.company.id} /> : undefined}
       />
       <KeyFigures stats={v.stats} />

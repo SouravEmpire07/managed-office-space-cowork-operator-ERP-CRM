@@ -7,7 +7,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   prospect: 'Prospect',
   site_visit: 'Site visit done',
   loi: 'LOI done',
-  term_signed: 'Signed',
+  term_signed: 'Term sheet signed',
   agreement_signed: 'Agreement signed',
 };
 

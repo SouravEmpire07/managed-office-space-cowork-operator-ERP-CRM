@@ -12,8 +12,9 @@ import { FloorStack } from '@/components/operator/Occupancy';
 import { PageHead, Section } from '@/components/operator/Page';
 import Tabs from '@/components/operator/Tabs';
 import { fdate } from '@/lib/operator/domain/dates';
-import { count, inr, pct } from '@/lib/operator/domain/format';
-import { filterLine, serialiseFilters } from '@/lib/operator/filters';
+import { buildingLockin, rentInForce } from '@/lib/operator/domain/finance';
+import { count, inr } from '@/lib/operator/domain/format';
+import { filterControlsFor, filterLine, serialiseFilters } from '@/lib/operator/filters';
 import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace, tabOf } from '@/lib/operator/server';
@@ -49,12 +50,16 @@ export default async function BuildingPage({ params, searchParams }: Props) {
   if (!v) notFound();
   const b = v.building;
   const qs = serialiseFilters(ws.filters, ws.today);
-  const line = filterLine(ws.filters, ws.snapshot);
+  const line = filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.building(id), null));
   const asOf = ws.filters.asOf;
   const docs = await loadDocs(b.id, ws.company.id);
   const edit = { snapshot: ws.snapshot, companyId: ws.company.id, buildingId: b.id };
   const table = v.tables[0];
-  const rentChange = b.handoverRent && b.currentRent ? (b.currentRent - b.handoverRent) / b.handoverRent : null;
+  // Rent and lock-in come only from the head lease; billable seats only from the floors.
+  const lock = buildingLockin(ws.snapshot, b, asOf);
+  const lease = lock.lease;
+  const inForce = rentInForce(ws.snapshot, b, asOf);
+  const many = inForce.leases.length > 1;
   const st = v.buildingStats;
 
   return (
@@ -81,21 +86,26 @@ export default async function BuildingPage({ params, searchParams }: Props) {
           <div className="op-panel">
             <h3>Rent and lock-in</h3>
             <dl className="op-kv">
-              <Row label="Rent at handover" value={inr(b.handoverRent)} />
-              <Row label="Current rent" value={inr(b.currentRent)} hint={rentChange != null ? `${rentChange >= 0 ? '+' : ''}${pct(rentChange)} since handover` : null} />
-              <Row label="Lock-in status" value={v.lockin} hint={b.lockinEnd ? `ends ${fdate(b.lockinEnd)}` : null} />
+              <Row label={many ? 'Landlords' : 'Landlord'} value={many ? inForce.leases.map((l) => l.landlord).join(', ') : lease?.landlord ?? null} hint={lease ? null : 'add it on the Landlord lease tab'} />
+              {many
+                ? <Row label="Lease rent" value={inForce.rent != null ? inr(inForce.rent) : null} hint={`total of ${inForce.leases.length} leases in force`} />
+                : <Row label="Lease rent" value={lease?.rent != null ? inr(lease.rent) : null}
+                    hint={lease && !inForce.leases.length ? `lease not in force on ${fdate(asOf)}` : lease?.escalationPct ? `escalates ${lease.escalationPct}% a year` : null} />}
+              <Row label="Lease start" value={lease ? fdate(lease.startDate) : null} />
+              <Row label="Lock-in period" value={lease?.lockinMonths != null ? `${lease.lockinMonths} months` : null} />
+              <Row label="Lock-in status" value={lock.status} hint={lock.end ? `ends ${fdate(lock.end)} (from the lease)` : null} />
               <Row label="Landlord cost used" value={v.fin.land != null ? inr(v.fin.land) : null} hint={v.fin.landSource ? `from ${v.fin.landSource}${b.parkingCost ? ' + parking' : ''}` : v.fin.landWhy} />
             </dl>
           </div>
           <div className="op-panel">
             <h3>Space and pricing</h3>
             <dl className="op-kv">
-              <Row label="Total leasable area" value={b.totalArea != null ? `${count(b.totalArea)} sq ft` : null} />
-              <Row label="Total seats" value={count(b.totalSeats)} hint={st.rent && b.totalSeats !== st.rent ? `floors say ${count(st.rent)}` : null} />
-              <Row label="Average price per seat" value={inr(v.price.value)} hint={v.price.source === 'calculated' ? `from ${v.price.seats} signed seats` : v.price.source === 'entered' ? 'entered' : null} />
+              <Row label="Leased area" value={b.totalArea != null ? `${count(b.totalArea)} sq ft` : null} />
+              <Row label="Total billable seats" value={st.rent ? count(st.rent) : null} hint={st.rent ? `sum of ${st.validN} floor${st.validN === 1 ? '' : 's'}` : 'add floors with billable seats'} />
+              <Row label="Average price per seat" value={inr(v.price.value)} hint={v.price.source === 'calculated' ? `from ${v.price.seats} signed seats` : null} />
               <Row label="Target price per seat" value={inr(b.targetPrice)} />
-              <Row label="Target revenue" value={inr(v.fin.potential)} hint="seats × target price" />
-              <Row label="Current seat revenue" value={v.fin.revSource === 'none' ? null : inr(v.fin.seatRev)} hint={v.fin.revSource === 'calculated' ? 'from agreements' : v.fin.revSource === 'entered' ? 'entered' : null} />
+              <Row label="Target revenue" value={inr(v.fin.potential)} hint="billable seats on the floors × target price" />
+              <Row label="Current seat revenue" value={v.fin.revSource === 'none' ? null : inr(v.fin.seatRev)} hint={v.fin.revSource === 'calculated' ? 'from agreements' : null} />
             </dl>
           </div>
           <div className="op-panel">

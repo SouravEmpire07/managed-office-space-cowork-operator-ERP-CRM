@@ -39,11 +39,11 @@ describe('dataIssues', () => {
     const iss = dataIssues(demoSnapshot(), AS_OF);
     expect(iss).toContainEqual(expect.objectContaining({
       sev: 'warn', ref: 'BLR02-F03',
-      msg: 'Rentable capacity not recorded: occupancy and availability are not calculated for this floor.',
+      msg: 'Billable seats not recorded: occupancy and availability are not calculated for this floor.',
       target: { kind: 'building', id: 'c2' },
     }));
     expect(iss).toContainEqual(expect.objectContaining({ sev: 'warn', area: 'Agreement', ref: 'Meridian Legal' }));
-    expect(iss).toContainEqual(expect.objectContaining({ sev: 'info', ref: 'Nimbus Analytics', msg: expect.stringMatching(/^8 contracted workstation/) }));
+    expect(iss).toContainEqual(expect.objectContaining({ sev: 'info', ref: 'Nimbus Analytics', msg: expect.stringMatching(/^8 contracted seat/) }));
   });
   test('the three checks the database forbids still work on a snapshot', () => {
     const s = demoSnapshot();
@@ -52,9 +52,16 @@ describe('dataIssues', () => {
     f2.carpetArea = 99999;  // > chargeable
     s.agreements.find((a) => a.id === 'a2')!.endDate = '2024-01-01'; // before start
     const msgs = dataIssues(s, AS_OF).filter((i) => i.sev === 'bad').map((i) => i.msg);
-    expect(msgs).toContain('Rentable capacity is higher than total capacity.');
+    expect(msgs).toContain('Billable seats are higher than total seats.');
     expect(msgs).toContain('End date is before start date.');
     expect(dataIssues(s, AS_OF).map((i) => i.msg)).toContain('Carpet area is larger than chargeable area.');
+  });
+  test('a signed agreement with a price but no billing cycle is flagged (its revenue is unknown)', () => {
+    const s = demoSnapshot();
+    s.agreements.find((a) => a.id === 'a2')!.billing = null;
+    expect(dataIssues(s, AS_OF)).toContainEqual(expect.objectContaining({
+      sev: 'warn', area: 'Agreement', msg: expect.stringMatching(/^No billing cycle/),
+    }));
   });
 });
 
@@ -70,14 +77,14 @@ describe('validateAgreement', () => {
   ];
   test('rows on the same floor are summed before checking capacity (deliberate fix vs the demo)', () => {
     expect(validateAgreement(demoSnapshot(), base, twoRowsOnF6, '', null).override_reason)
-      .toBe('Over rentable capacity on BLR02-F01 by 5. Reduce seats, or give a reason to save anyway.');
+      .toBe('Over billable seats on BLR02-F01 by 5. Reduce seats, or give a reason to save anyway.');
   });
   test('a reason allows saving over capacity', () => {
     expect(validateAgreement(demoSnapshot(), base, twoRowsOnF6, 'Client takes the break-out area', null).override_reason).toBeUndefined();
   });
   test('term sheet signed needs a signed date', () => {
     expect(validateAgreement(demoSnapshot(), { ...base, stage: 'term_signed', signedDate: null }, [], '', null).signed)
-      .toBe('Signed needs a signed date.');
+      .toBe('Term sheet signed needs a signed date.');
   });
   test('allocated seats cannot exceed contracted seats', () => {
     const rows: AllocationInput[] = [{ floorId: 'f7', workstations: 25, startDate: '2027-01-01', endDate: '2027-12-31' }];
@@ -101,13 +108,13 @@ describe('entity validators', () => {
     const s = demoSnapshot();
     expect(validateFloor(s, { buildingId: 'c1', label: 'X', level: 1, type: 'Office' }, null, AS_OF).label).toBe('Use a number, G or B.');
     expect(validateFloor(s, { buildingId: 'c1', label: '9', level: 9, type: 'Office', totalSeats: 10, rentableSeats: 11 }, null, AS_OF).rentable)
-      .toBe('Rental seats cannot be more than total seats.');
+      .toBe('Billable seats cannot be more than total seats.');
     expect(validateFloor(s, { buildingId: 'c1', label: '1', level: 1, type: 'Office', totalSeats: 130, rentableSeats: 50 }, 'f2', AS_OF).rentable)
       .toBe('Signed seats (96) would exceed this capacity.');
   });
   test('client alias and lease dates', () => {
     const s = demoSnapshot();
-    expect(validateClient(s, { name: 'X', alias: 'NWA' }, null).alias).toBe('Another client uses this alias.');
+    expect(validateClient(s, { name: 'X', alias: 'NWA' }, null).alias).toBe('Another client already uses this code.');
     expect(validateLease({ landlord: 'L', buildingId: 'c1', startDate: '2026-01-01', endDate: '2025-01-01' }).end)
       .toBe('End date is before start date.');
   });
@@ -148,7 +155,7 @@ describe('entity validators', () => {
       .toMatchObject({ escalation: 'Cannot be more than 100.', lockin: 'Too large. Use 2,147,483,647 or less.' });
     expect(validateFloor(s, { buildingId: 'c1', label: '9', level: 1, type: 'Office', totalSeats: 3e9 }, null, AS_OF).total)
       .toBe('Too large. Use 2,147,483,647 or less.');
-    expect(validateBuilding(s, { code: 'ZZ9', name: 'n', city: 'c', parkingSlots: 3e9, currentRent: 1e13 }, null))
-      .toMatchObject({ parkingSlots: 'Too large. Use 2,147,483,647 or less.', currentRent: 'Too large. Use 999,999,999,999.99 or less.' });
+    expect(validateBuilding(s, { code: 'ZZ9', name: 'n', city: 'c', parkingSlots: 3e9, targetPrice: 1e13 }, null))
+      .toMatchObject({ parkingSlots: 'Too large. Use 2,147,483,647 or less.', targetPrice: 'Too large. Use 999,999,999,999.99 or less.' });
   });
 });

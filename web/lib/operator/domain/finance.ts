@@ -1,8 +1,8 @@
 import { type Attribution, attribution, monthlyValue } from './attribution';
 import { type BuildingStats, buildingStats } from './capacity';
-import { activeOn, addMonths } from './dates';
+import { activeOn, addMonths, lockinEndFrom } from './dates';
 import { byId, floorIdsOf, stageOf } from './lookup';
-import type { Agreement, Building, ClientCharge, Snapshot, Stage } from './types';
+import type { Agreement, Building, ClientCharge, Lease, Snapshot, Stage } from './types';
 
 /**
  * Building finance, unit economics, deposits and the 12-month forecast.
@@ -12,15 +12,59 @@ import type { Agreement, Building, ClientCharge, Snapshot, Stage } from './types
  * replaces `stageOn`.
  */
 
-/** From the lock-in end date when there is one, otherwise the stored status. */
-export function lockinStatusOf(b: Building, asOf: string): string | null {
-  if (b.lockinEnd) return asOf < b.lockinEnd ? 'In lock-in' : 'Out of lock-in';
-  return b.lockinStatus || null;
+/**
+ * The building's head lease: the one in force on `asOf`; otherwise the most recent one that has
+ * started, otherwise the next one to start. Rent and lock-in live ONLY on the landlord lease —
+ * the building record no longer carries its own copy (they used to disagree).
+ */
+export function headLease(s: Snapshot, b: Building, asOf: string): Lease | null {
+  const ls = s.leases.filter((l) => l.buildingId === b.id).sort((x, y) => x.startDate.localeCompare(y.startDate));
+  return ls.find((l) => activeOn(l, asOf))
+    ?? [...ls].reverse().find((l) => l.startDate <= asOf)
+    ?? ls.find((l) => l.startDate > asOf)
+    ?? null;
 }
 
-export type SeatPrice = { value: number | null; source: 'calculated' | 'entered' | null; seats?: number };
+export type BuildingLockin = { lease: Lease | null; end: string | null; status: string | null };
 
-/** Average monthly price per seat, weighted by signed seats in force; falls back to the entered value. */
+/**
+ * Lock-in end = head-lease start + lock-in months (calendar months, month-end clamped).
+ * The head lease can be a FUTURE lease or one that has already ENDED (when none is in force);
+ * neither puts the building "In lock-in", so those read "Lease not started" / "Lease ended".
+ */
+export function buildingLockin(s: Snapshot, b: Building, asOf: string): BuildingLockin {
+  const lease = headLease(s, b, asOf);
+  const end = lease ? lockinEndFrom(lease.startDate, lease.lockinMonths) : null;
+  let status: string | null = null;
+  if (lease && end) {
+    if (lease.startDate > asOf) status = 'Lease not started';
+    else if (!activeOn(lease, asOf)) status = 'Lease ended';
+    else status = asOf < end ? 'In lock-in' : 'Out of lock-in';
+  }
+  return { lease, end, status };
+}
+
+/**
+ * Landlord rent in force on `asOf`: the SUM over every lease in force (the same leases the P&L
+ * adds up), so the building page and form never show one landlord's rent while the P&L uses two.
+ * `rent` is null when no lease is in force or one of them has no rent recorded.
+ */
+export function rentInForce(s: Snapshot, b: Building, asOf: string): { leases: Lease[]; rent: number | null } {
+  const leases = s.leases.filter((l) => l.buildingId === b.id && activeOn(l, asOf));
+  const rent = leases.length && leases.every((l) => l.rent != null) ? leases.reduce((sum, l) => sum + (l.rent as number), 0) : null;
+  return { leases, rent };
+}
+
+export function lockinStatusOf(s: Snapshot, b: Building, asOf: string): string | null {
+  return buildingLockin(s, b, asOf).status;
+}
+
+export type SeatPrice = { value: number | null; source: 'calculated' | null; seats?: number };
+
+/**
+ * Average monthly price per seat, weighted by signed seats in force. Calculated only — the
+ * hand-entered avg_price was removed from the form, so a stale stored value must not leak in.
+ */
 export function seatPrice(s: Snapshot, b: Building, asOf: string): SeatPrice {
   const fids = floorIdsOf(s, b);
   let v = 0;
@@ -35,7 +79,7 @@ export function seatPrice(s: Snapshot, b: Building, asOf: string): SeatPrice {
     n += x.workstations;
   }
   if (n) return { value: v / n, source: 'calculated', seats: n };
-  return b.avgPrice != null ? { value: b.avgPrice, source: 'entered' } : { value: null, source: null };
+  return { value: null, source: null };
 }
 
 /** Client charges in force on the given floors. */
@@ -46,7 +90,7 @@ export function chargesFor(s: Snapshot, floorIds: string[], asOf: string): Clien
 export type BuildingFinance = {
   rev: number;
   seatRev: number;
-  revSource: 'calculated' | 'entered' | 'none';
+  revSource: 'calculated' | 'none';
   chargeRev: number;
   parkRev: number;
   otherRev: number;
@@ -71,13 +115,9 @@ export function buildingFinance(s: Snapshot, b: Building, asOf: string, att: Att
   const hasSigned = s.allocations.some(
     (x) => fids.includes(x.floorId) && activeOn(x, asOf) && stageOf(s, x) === 'agreement_signed',
   );
-  let revSource: BuildingFinance['revSource'] = 'calculated';
-  if (!hasSigned) {
-    if (b.currentRevenue != null) {
-      seatRev = b.currentRevenue;
-      revSource = 'entered';
-    } else revSource = 'none';
-  }
+  // Seat revenue comes only from signed agreements. (The hand-entered current_revenue fallback
+  // was removed with the field — the form now shows the calculated TARGET revenue instead.)
+  const revSource: BuildingFinance['revSource'] = hasSigned ? 'calculated' : 'none';
   const chargeRev = chargesFor(s, fids, asOf).reduce((sum, h) => sum + (h.amount || 0), 0);
   const parkRev = b.parkingRevenue || 0;
   const rev = seatRev + chargeRev + parkRev;
@@ -91,19 +131,12 @@ export function buildingFinance(s: Snapshot, b: Building, asOf: string, att: Att
   let landWhy: string | null = null;
   let landSource: string | null = null;
   if (leases.length) {
-    if (leases.some((l) => l.rent == null || l.cam == null)) {
-      if (b.currentRent != null && leases.every((l) => l.cam != null)) {
-        rentCam = b.currentRent + leases.reduce((sum, l) => sum + (l.cam as number), 0);
-        landSource = 'building rent + lease CAM';
-      } else landWhy = 'Lease rent or CAM not recorded';
-    } else {
+    if (leases.some((l) => l.rent == null || l.cam == null)) landWhy = 'Lease rent or CAM not recorded';
+    else {
       rentCam = leases.reduce((sum, l) => sum + (l.rent as number) + (l.cam as number), 0);
       landSource = 'landlord lease';
     }
-  } else if (b.currentRent != null) {
-    rentCam = b.currentRent;
-    landSource = 'building record (rent only)';
-  } else landWhy = 'No landlord lease or current rent recorded';
+  } else landWhy = 'No landlord lease in force';
   const land = rentCam == null ? null : rentCam + (b.parkingCost || 0);
 
   const costs = s.costs.filter((o) => o.buildingId === b.id && activeOn(o, asOf));
@@ -117,7 +150,9 @@ export function buildingFinance(s: Snapshot, b: Building, asOf: string, att: Att
   const contrib = land != null && op != null && revenueComplete ? rev - land - op : null;
   const contribWhy = contrib != null ? null
     : [!revenueComplete ? `${unpriced} agreement(s) without price` : null, landWhy, opWhy].filter(Boolean).join('; ');
-  const potential = b.totalSeats != null && b.targetPrice != null ? b.totalSeats * b.targetPrice : null;
+  // Target = billable seats on the FLOORS × target price (the building no longer has its own seat count).
+  const billable = buildingStats(s, b, asOf).rent;
+  const potential = billable && b.targetPrice != null ? billable * b.targetPrice : null;
   return {
     rev, seatRev, revSource, chargeRev, parkRev, otherRev: chargeRev + parkRev, unpriced, revenueComplete,
     land, rentCam, landSource, landWhy, op, opWhy, contrib, contribWhy,
@@ -131,7 +166,7 @@ export type CostParts = {
   parking: number;
   ops: Record<string, number>;
   opsTotal: number | null;
-  src: 'lease' | 'building' | null;
+  src: 'lease' | null;
 };
 
 export function costParts(s: Snapshot, b: Building, asOf: string): CostParts {
@@ -140,14 +175,9 @@ export function costParts(s: Snapshot, b: Building, asOf: string): CostParts {
   let cam: number | null = null;
   let src: CostParts['src'] = null;
   if (leases.length) {
-    const r = leases.every((l) => l.rent != null) ? leases.reduce((sum, l) => sum + (l.rent as number), 0) : b.currentRent;
-    rent = r == null ? null : r;
+    rent = leases.every((l) => l.rent != null) ? leases.reduce((sum, l) => sum + (l.rent as number), 0) : null;
     cam = leases.every((l) => l.cam != null) ? leases.reduce((sum, l) => sum + (l.cam as number), 0) : null;
     src = 'lease';
-  } else if (b.currentRent != null) {
-    rent = b.currentRent;
-    cam = 0;
-    src = 'building';
   }
   const ops: Record<string, number> = {};
   for (const o of s.costs.filter((c) => c.buildingId === b.id && activeOn(c, asOf))) {
@@ -201,11 +231,7 @@ export function projectMonth(s: Snapshot, buildings: Building[], from: string, a
   const costGaps: string[] = [];
   for (const b of buildings) {
     const fids = floorIdsOf(s, b);
-    let r = byB[b.id] + (b.parkingRevenue || 0) + chargesFor(s, fids, at).reduce((sum, h) => sum + (h.amount || 0), 0);
-    const hasSigned = s.allocations.some(
-      (x) => fids.includes(x.floorId) && activeOn(x, at) && stageOf(s, x) === 'agreement_signed',
-    );
-    if (!hasSigned && b.currentRevenue != null) r += b.currentRevenue;
+    const r = byB[b.id] + (b.parkingRevenue || 0) + chargesFor(s, fids, at).reduce((sum, h) => sum + (h.amount || 0), 0);
     rev += r;
     const leases = s.leases.filter((l) => l.buildingId === b.id && activeOn(l, at));
     let land: number | null = null;
@@ -213,10 +239,10 @@ export function projectMonth(s: Snapshot, buildings: Building[], from: string, a
       if (leases.every((l) => l.cam != null)) {
         const rentNow = leases.every((l) => l.rent != null)
           ? leases.reduce((sum, l) => sum + (l.rent as number) * Math.pow(1 + (l.escalationPct || 0) / 100, anniversariesBetween(l.startDate, from, at)), 0)
-          : b.currentRent;
+          : null;
         if (rentNow != null) land = rentNow + leases.reduce((sum, l) => sum + (l.cam as number), 0);
       }
-    } else if (b.currentRent != null) land = b.currentRent;
+    }
     const costs = s.costs.filter((o) => o.buildingId === b.id && activeOn(o, at));
     if (land == null || !costs.length || costs.some((o) => o.amount == null)) costGaps.push(b.code);
     else {
@@ -273,7 +299,7 @@ export function financeData(s: Snapshot, buildings: Building[], asOf: string, st
       costPerSeat: totalCost != null && stats.rent ? totalCost / stats.rent : null,
       revPerOcc: stats.occValid && fin.revSource === 'calculated' ? fin.seatRev / stats.occValid : null,
       breakeven: totalCost != null && stats.rent && price.value ? totalCost / (stats.rent * price.value) : null,
-      rentSqft: b.currentRent != null && b.totalArea ? b.currentRent / b.totalArea : null,
+      rentSqft: cost.rent != null && b.totalArea ? cost.rent / b.totalArea : null,
     };
   });
   const rev = rows.reduce((sum, r) => sum + (r.fin.rev || 0), 0);
@@ -294,7 +320,7 @@ export function financeData(s: Snapshot, buildings: Building[], asOf: string, st
   const h90 = addMonths(asOf, 3);
   const atRisk = signedNow.filter((a) =>
     (a.endDate && a.endDate <= h90) ||
-    (a.lockinMonths && addMonths(a.startDate, a.lockinMonths) > asOf && addMonths(a.startDate, a.lockinMonths) <= h90));
+    (a.lockinMonths && (lockinEndFrom(a.startDate, a.lockinMonths) ?? '') > asOf && (lockinEndFrom(a.startDate, a.lockinMonths) ?? '') <= h90));
   const riskVal = atRisk.reduce((sum, a) => sum + (monthlyValue(a) || 0), 0);
 
   const proj: FinanceData['proj'] = [];

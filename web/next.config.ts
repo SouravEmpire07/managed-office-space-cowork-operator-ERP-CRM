@@ -48,6 +48,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Hide the Next.js dev indicator/devtools button (bottom-left in development)
   devIndicators: false,
+  // Next 16.4+ writes an AGENTS.md into the app on every `next dev`. Agent guidance for this
+  // repo lives in the root CLAUDE.md, so don't generate a second, unmanaged file.
+  agentRules: false,
   // Dev only: tenant and admin hosts are subdomains of localhost ({slug}.localhost,
   // {slug}.admin.localhost). Without this, `next dev` blocks their /_next resources
   // and the page never becomes interactive.

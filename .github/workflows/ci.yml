@@ -1,0 +1,69 @@
+name: CI
+
+# Runs on every push and PR. A red check means: do not merge / do not deploy.
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version pinned HERE, not via package.json "packageManager": that field makes
+      # pnpm 12 write a two-document lockfile, which Vercel's installer may not read.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install (lockfile must be in sync)
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit + route tests
+        run: pnpm test
+
+      - name: Dependency audit (high and critical block)
+        run: pnpm audit --prod --audit-level high
+
+      # The maplibre-gl advisory is ignored in pnpm-workspace.yaml ONLY because the
+      # app never renders HTML popups. Fail if that stops being true.
+      - name: Guard — no MapLibre HTML popups until maplibre-gl >= 6.4.1
+        run: |
+          if grep -rn "setHTML" app components lib; then
+            echo "::error::setHTML found — upgrade maplibre-gl to >=6.4.1 and drop GHSA-jrc7-96c5-q579 from auditConfig first."
+            exit 1
+          fi
+
+      - name: Production build
+        env:
+          # Placeholders are enough: public routes use generateStaticParams() → []
+          # so the build does not query the database. Real values live in Vercel.
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: placeholder-service-key
+          NEXT_TELEMETRY_DISABLED: 1
+        run: pnpm build

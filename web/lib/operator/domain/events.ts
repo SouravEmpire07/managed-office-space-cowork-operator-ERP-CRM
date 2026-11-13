@@ -1,4 +1,4 @@
-import { addMonths, daysBetween } from './dates';
+import { addMonths, daysBetween, lockinEndFrom } from './dates';
 import { byId } from './lookup';
 import type { Snapshot } from './types';
 
@@ -30,7 +30,7 @@ export function events(s: Snapshot, asOf: string, horizonDays = 180): TrackerEve
     if (a.stage !== 'agreement_signed') continue;
     const who = byId(s.clients, a.clientId)?.name ?? '?';
     const push = (date: string, type: string) => ev.push({ date, type, who, ref: a.id, kind: 'agreement' });
-    if (a.lockinMonths && a.startDate) push(addMonths(a.startDate, a.lockinMonths), 'Client lock-in ends');
+    if (a.lockinMonths && a.startDate) { const end = lockinEndFrom(a.startDate, a.lockinMonths); if (end) push(end, 'Client lock-in ends'); }
     if (a.endDate && a.noticeMonths) push(addMonths(a.endDate, -a.noticeMonths), 'Client notice deadline');
     if (a.endDate) push(a.endDate, 'Agreement ends');
     if (a.startDate > asOf) push(a.startDate, 'Agreement starts');
@@ -43,7 +43,8 @@ export function events(s: Snapshot, asOf: string, horizonDays = 180): TrackerEve
     const b = byId(s.buildings, l.buildingId);
     const who = `${l.landlord} · ${b ? b.code : ''}`;
     const push = (date: string, type: string) => ev.push({ date, type, who, ref: l.id, kind: 'lease' });
-    if (l.lockinMonths) push(addMonths(l.startDate, l.lockinMonths), 'Landlord lock-in ends');
+    // Same date the building page shows (one source of truth: month-end clamped, see dates.ts).
+    if (l.lockinMonths) { const end = lockinEndFrom(l.startDate, l.lockinMonths); if (end) push(end, 'Landlord lock-in ends'); }
     if (l.escalationPct) push(nextAnniversary(l.startDate, asOf), `Landlord rent escalation +${l.escalationPct}%`);
     if (l.endDate && l.noticeMonths) push(addMonths(l.endDate, -l.noticeMonths), 'Landlord notice deadline');
   }

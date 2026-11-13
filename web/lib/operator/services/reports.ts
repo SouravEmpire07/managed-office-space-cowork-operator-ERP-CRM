@@ -58,7 +58,7 @@ export function reportsView(s: Snapshot, f: Filters, tab: ReportsTab): ReportsVi
         headers: [
           { label: 'Building' }, { label: 'City' }, { label: 'Revenue / month', numeric: true }, { label: 'of which parking and charges', numeric: true },
           { label: 'Landlord rent, CAM and parking', numeric: true }, { label: 'Operating costs', numeric: true }, { label: 'Contribution', numeric: true },
-          { label: 'Margin', numeric: true }, { label: 'Why missing' },
+          { label: 'Margin', numeric: true }, { label: 'Why not available' },
         ],
         rows: fins.map(({ building: b, fin }) => ({
           href: routes.building(b.id),
@@ -95,7 +95,7 @@ export function reportsView(s: Snapshot, f: Filters, tab: ReportsTab): ReportsVi
         id: 'occ',
         title: 'Occupancy by floor',
         headers: [
-          { label: 'Building' }, { label: 'Floor' }, { label: 'Type' }, { label: 'Rentable', numeric: true }, { label: 'Occupied', numeric: true },
+          { label: 'Building' }, { label: 'Floor' }, { label: 'Type' }, { label: 'Billable seats', numeric: true }, { label: 'Occupied', numeric: true },
           { label: 'Committed', numeric: true }, { label: 'Pipeline', numeric: true }, { label: 'Available', numeric: true },
           { label: 'Free to sell', numeric: true }, { label: 'Occupancy', numeric: true }, { label: 'Revenue / month', numeric: true },
         ],
@@ -124,7 +124,7 @@ export function reportsView(s: Snapshot, f: Filters, tab: ReportsTab): ReportsVi
     tables: [{
       id: 'pipe',
       title: 'Committed and pipeline',
-      headers: [{ label: 'Client' }, { label: 'Stage' }, { label: 'Start' }, { label: 'Workstations', numeric: true }, { label: 'Monthly value', numeric: true }],
+      headers: [{ label: 'Client' }, { label: 'Stage' }, { label: 'Start' }, { label: 'Seats', numeric: true }, { label: 'Monthly value', numeric: true }],
       rows,
       foot: [text('Total'), blank(), blank(), num(colSum(rows, 3)), money(colSum(rows, 4))],
     }],

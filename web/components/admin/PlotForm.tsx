@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@/lib/supabase/client'
 import FileUpload from '@/components/admin/FileUpload'
+import { calculateTotalPrice } from '@/lib/pricing'
 import { nextLandlordColor } from '@/lib/landlords'
 import type { Tables, Enums, Json } from '@/types/database'
 
@@ -44,29 +45,6 @@ interface ChargeRow {
   display_order: number
 }
 
-function calculateTotalPrice(costPerSqft: string, areaSqft: string, charges: ChargeRow[]): number | null {
-  const cost = parseFloat(costPerSqft)
-  const area = parseFloat(areaSqft)
-  if (isNaN(cost) || isNaN(area) || cost < 0 || area < 0) return null
-
-  let total = cost * area
-
-  charges.forEach((charge) => {
-    const chargeValue = parseFloat(charge.value)
-    if (isNaN(chargeValue) || chargeValue < 0) return
-
-    if (charge.charge_type === 'percentage') {
-      total += (chargeValue / 100) * (cost * area)
-    } else if (charge.charge_type === 'flat') {
-      total += chargeValue
-    } else if (charge.charge_type === 'per_sqft') {
-      total += chargeValue * area
-    }
-  })
-
-  return total
-}
-
 export default function PlotForm({
   plot,
   images: initialImages = [],
@@ -104,7 +82,13 @@ export default function PlotForm({
     }))
   )
 
-  const calculatedTotal = calculateTotalPrice(costPerSqft, areaSqft, charges)
+  // Only labelled rows are saved (see handleSave), so only they may count toward
+  // total_price — otherwise the stored all-in total includes a phantom charge.
+  const calculatedTotal = calculateTotalPrice(
+    costPerSqft,
+    areaSqft,
+    charges.filter((c) => c.label.trim()),
+  )
 
   const [images, setImages] = useState<PlotImage[]>(initialImages)
   const [documents, setDocuments] = useState<PlotDocument[]>(initialDocs)
@@ -264,18 +248,24 @@ export default function PlotForm({
       plotId = newPlot.id
     }
 
+    // Ownership + charges are separate tables. total_price (written above) already
+    // includes the charges, so a failure here must be surfaced, never shown as success.
+    let sideError: string | null = null
     if (plotId) {
       // Ownership (delete + reinsert, same pattern as charges).
-      await supabase.from('plot_landlords').delete().eq('plot_id', plotId)
-      if (selectedLandlordIds.length > 0) {
-        await supabase
+      const { error: llDelErr } = await supabase.from('plot_landlords').delete().eq('plot_id', plotId)
+      if (llDelErr) sideError ??= `Ownership: ${llDelErr.message}`
+      if (!llDelErr && selectedLandlordIds.length > 0) {
+        const { error: llInsErr } = await supabase
           .from('plot_landlords')
           .insert(selectedLandlordIds.map((landlord_id) => ({ plot_id: plotId!, landlord_id })))
+        if (llInsErr) sideError ??= `Ownership: ${llInsErr.message}`
       }
 
-      await supabase.from('plot_charges').delete().eq('plot_id', plotId)
+      const { error: chDelErr } = await supabase.from('plot_charges').delete().eq('plot_id', plotId)
+      if (chDelErr) sideError ??= `Charges: ${chDelErr.message}`
 
-      if (charges.length > 0) {
+      if (!chDelErr && charges.length > 0) {
         const chargeRows = charges
           .filter((c) => c.label.trim())
           .map((c, idx) => ({
@@ -287,9 +277,20 @@ export default function PlotForm({
           }))
 
         if (chargeRows.length > 0) {
-          await supabase.from('plot_charges').insert(chargeRows)
+          const { error: chInsErr } = await supabase.from('plot_charges').insert(chargeRows)
+          if (chInsErr) sideError ??= `Charges: ${chInsErr.message}`
         }
       }
+    }
+
+    if (sideError) {
+      setSaving(false)
+      setError(
+        isEdit
+          ? `Plot details saved, but this part failed — ${sideError}. Fix it and save again.`
+          : `Plot was created, but this part failed — ${sideError}. Open the plot from the plots list and save again (saving here would create a duplicate).`,
+      )
+      return
     }
 
     setSaving(false)
@@ -306,26 +307,36 @@ export default function PlotForm({
 
     setDeleting(true)
     const supabase = createBrowserClient()
-    await supabase.from('plots').delete().eq('id', plot.id)
+    const { error: delError } = await supabase.from('plots').delete().eq('id', plot.id)
+    if (delError) {
+      setDeleting(false)
+      setError(`Could not delete plot: ${delError.message}`)
+      return
+    }
     router.push(`/admin/projects/${projectId}/plots`)
   }
 
   async function handleAddImage(publicUrl: string) {
     if (!plot) return
     const supabase = createBrowserClient()
-    const { data } = await supabase
+    const { data, error: imgError } = await supabase
       .from('plot_images')
       .insert({ plot_id: plot.id, image_url: publicUrl, display_order: images.length })
       .select()
       .single()
 
+    if (imgError) setError(`Could not add image: ${imgError.message}`)
     if (data) setImages((prev) => [...prev, data])
   }
 
   async function handleRemoveImage(imageId: string) {
     if (!plot) return
     const supabase = createBrowserClient()
-    await supabase.from('plot_images').delete().eq('id', imageId)
+    const { error: rmError } = await supabase.from('plot_images').delete().eq('id', imageId)
+    if (rmError) {
+      setError(`Could not remove image: ${rmError.message}`)
+      return
+    }
     setImages((prev) => prev.filter((img) => img.id !== imageId))
   }
 

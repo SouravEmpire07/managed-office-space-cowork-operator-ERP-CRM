@@ -1,26 +1,13 @@
 import type { ReactNode } from 'react';
-import { fdate } from '@/lib/operator/domain/dates';
 import { count, inr, lakh, NOT_AVAILABLE, pct } from '@/lib/operator/domain/format';
 import { STAGE_LABEL } from '@/lib/operator/domain/stages';
 import type { Stage } from '@/lib/operator/domain/types';
-import type { Cell, Stat } from '@/lib/operator/services/table';
+import { cellText, type Cell, type Stat } from '@/lib/operator/services/table';
+
+// Re-exported: the screen and the PDF export share one formatter (lib/operator/services/table.ts).
+export { cellText };
 
 /** How a cell or key figure reads on screen. Formatting only — the value never changes. */
-export function cellText(c: Cell): string | null {
-  if (c.display != null) return c.display;
-  if (c.value == null) return null;
-  if (c.value === '') return '';
-  switch (c.kind) {
-    case 'money': return inr(Number(c.value));
-    case 'num': return count(Number(c.value));
-    case 'decimal': return Number(c.value).toFixed(1);
-    case 'pct': return pct(Number(c.value));
-    case 'date': return fdate(String(c.value));
-    case 'stage': return STAGE_LABEL[c.value as Stage] ?? String(c.value);
-    default: return String(c.value);
-  }
-}
-
 /** Headline money is in lakhs (the demo's register); tables and exports stay in whole rupees. */
 export function statText(s: Stat): string | null {
   if (s.value == null) return null;

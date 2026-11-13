@@ -115,16 +115,15 @@ export function validateAgreement(
       if (others + mine > rentable) over.push(`${floorCode(byId(s.buildings, f.buildingId), f)} by ${others + mine - rentable}`);
     }
     if (over.length && !overrideReason.trim()) {
-      e.override_reason = `Over rentable capacity on ${over.join(', ')}. Reduce seats, or give a reason to save anyway.`;
+      e.override_reason = `Over billable seats on ${over.join(', ')}. Reduce seats, or give a reason to save anyway.`;
     }
   }
   return e;
 }
 
-const NUMERIC_BUILDING: (keyof Building)[] = [
-  'handoverRent', 'currentRent', 'totalArea', 'totalSeats', 'avgPrice', 'targetPrice',
-  'currentRevenue', 'parkingSlots', 'parkingCost', 'parkingRevenue',
-];
+// Only fields the building form still owns. Rent, lease start, lock-in and billable seats come
+// from the landlord lease and the floors (validated by their own forms).
+const NUMERIC_BUILDING: (keyof Building)[] = ['totalArea', 'targetPrice', 'parkingSlots', 'parkingCost', 'parkingRevenue'];
 
 export function validateBuilding(s: Snapshot, input: Partial<Building>, editingId: string | null): FieldErrors {
   const e: FieldErrors = {};
@@ -136,11 +135,10 @@ export function validateBuilding(s: Snapshot, input: Partial<Building>, editingI
     const v = input[k];
     if (typeof v === 'number' && v < 0) e[k] = 'Cannot be negative.';
   }
-  if (input.totalSeats != null && !Number.isInteger(input.totalSeats)) e.totalSeats = 'Whole number of seats.';
   if (input.parkingSlots != null && !Number.isInteger(input.parkingSlots)) e.parkingSlots = 'Whole number of slots.';
   withinBounds(input, {
-    money: ['handoverRent', 'currentRent', 'totalArea', 'avgPrice', 'targetPrice', 'currentRevenue', 'parkingCost', 'parkingRevenue'].map((k): [string, string] => [k, k]),
-    int: [['totalSeats', 'totalSeats'], ['parkingSlots', 'parkingSlots']],
+    money: ['totalArea', 'targetPrice', 'parkingCost', 'parkingRevenue'].map((k): [string, string] => [k, k]),
+    int: [['parkingSlots', 'parkingSlots']],
   }, e);
   return e;
 }
@@ -172,7 +170,7 @@ export function validateFloor(s: Snapshot, input: Partial<Floor>, editingId: str
     int: [['level', 'level'], ['totalSeats', 'total'], ['rentableSeats', 'rentable'], ['targetSeats', 'target']],
   }, e);
   if (!e.rentable && input.totalSeats != null && input.rentableSeats != null && input.rentableSeats > input.totalSeats) {
-    e.rentable = 'Rental seats cannot be more than total seats.';
+    e.rentable = 'Billable seats cannot be more than total seats.';
   }
   if (input.carpetArea != null && input.chargeableArea != null && input.carpetArea > input.chargeableArea) {
     e.carpet = 'Carpet area is usually smaller than chargeable area.';
@@ -190,7 +188,7 @@ export function validateClient(s: Snapshot, input: Partial<Client>, editingId: s
   requireFields(input, [['name', 'name'], ['alias', 'alias']], e);
   const alias = (input.alias ?? '').toUpperCase();
   if (alias && !/^[A-Z0-9]{2,6}$/.test(alias)) e.alias = 'Use 2–6 letters or digits.';
-  else if (alias && s.clients.some((c) => c.alias === alias && c.id !== editingId)) e.alias = 'Another client uses this alias.';
+  else if (alias && s.clients.some((c) => c.alias === alias && c.id !== editingId)) e.alias = 'Another client already uses this code.';
   return e;
 }
 

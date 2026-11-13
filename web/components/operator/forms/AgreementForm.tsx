@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { floorCode } from '@/lib/operator/domain/codes';
+import { compareFloorCodes, floorCode } from '@/lib/operator/domain/codes';
 import { byId } from '@/lib/operator/domain/lookup';
 import { STAGES, STAGE_LABEL } from '@/lib/operator/domain/stages';
 import type { Agreement, Allocation, Billing, Snapshot, Stage } from '@/lib/operator/domain/types';
@@ -33,6 +33,13 @@ const NONNEG: [keyof AgreementInput, string][] = [
   ['escalationPct', 'escalation'], ['lockinMonths', 'lockin'], ['noticeMonths', 'notice'],
 ];
 
+/** Form-state key → the validator's error key(s) it can clear. */
+const ERROR_KEYS: Record<string, string[]> = {
+  clientId: ['client'], stage: ['stage'], signedDate: ['signed'], startDate: ['start', 'end'], endDate: ['end'],
+  workstations: ['ws'], pricePerWs: ['price'], lockinMonths: ['lockin'], noticeMonths: ['notice'], deposit: ['deposit'],
+  escalationPct: ['escalation'], brokerPct: ['brokerPct'],
+};
+
 export function AgreementForm({ snapshot, editing, allocations, clientId, onClose }: {
   snapshot: Snapshot;
   editing?: Agreement;
@@ -46,7 +53,8 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
     clientId: editing?.clientId ?? clientId ?? '', stage: (editing?.stage ?? 'prospect') as Stage, manager: editing?.manager ?? '',
     signedDate: editing?.signedDate ?? '', startDate: editing?.startDate ?? '', endDate: editing?.endDate ?? '',
     workstations: str(editing?.workstations), pricePerWs: str(editing?.pricePerWs),
-    billing: (editing?.billing ?? '') as Billing | '', lockinMonths: str(editing?.lockinMonths),
+    // New agreements default to monthly: with no cycle, monthly value (and so revenue) is unknown.
+    billing: (editing ? editing.billing ?? '' : 'monthly') as Billing | '', lockinMonths: str(editing?.lockinMonths),
     noticeMonths: str(editing?.noticeMonths), deposit: str(editing?.deposit), broker: editing?.broker ?? '',
     brokerPct: str(editing?.brokerPct), escalationPct: str(editing?.escalationPct),
   }));
@@ -60,16 +68,32 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+  // Editing a field clears its error (and a start-date change clears the end-date check that
+  // compares the two), so a corrected value never keeps showing as wrong.
+  const clearErr = (keys: string[]) => setErrors((e) => {
+    if (!keys.some((x) => x in e)) return e;
+    const next = { ...e };
+    for (const x of keys) delete next[x];
+    return next;
+  });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
+    setF((p) => ({ ...p, [k]: v }));
+    clearErr(ERROR_KEYS[k as string] ?? []);
+  };
 
   const managers = useMemo(
     () => [...new Set(snapshot.agreements.map((a) => a.manager).filter((m): m is string => !!m))].sort(),
     [snapshot.agreements],
   );
+  // The picker shows names, so it is sorted by name (the snapshot is in code order).
+  const clientsByName = useMemo(
+    () => [...snapshot.clients].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })),
+    [snapshot.clients],
+  );
   const floors = useMemo(
     () => snapshot.floors
       .map((fl) => ({ id: fl.id, code: floorCode(byId(snapshot.buildings, fl.buildingId), fl), leasable: fl.leasable }))
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })),
+      .sort((a, b) => compareFloorCodes(a.code, b.code)),
     [snapshot.floors, snapshot.buildings],
   );
 
@@ -126,7 +150,9 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
   }
 
   const bad = (k: string) => (errors[k] ? { 'aria-invalid': true as const, 'aria-describedby': `ag-${k}-err` } : {});
-  const Err = ({ k }: { k: string }) => errors[k]
+  // A plain render helper, not a component: defining a component inside render
+  // remounts it every render (react-hooks/static-components).
+  const err = (k: string) => errors[k]
     ? <span id={`ag-${k}-err`} className="op-field-err">{errors[k].message}{errors[k].fix ? ` ${errors[k].fix}` : ''}</span>
     : null;
 
@@ -140,69 +166,72 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
         <label className="op-field">Client
           <select className="op-input" value={f.clientId} onChange={(e) => set('clientId', e.target.value)} {...bad('client')}>
             <option value="">Select a client…</option>
-            {snapshot.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {clientsByName.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <Err k="client" />
+          {err("client")}
         </label>
         <label className="op-field">Stage
           <select className="op-input" value={f.stage} onChange={(e) => set('stage', e.target.value as Stage)} {...bad('stage')}>
             {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
           </select>
-          <Err k="stage" />
+          {err("stage")}
         </label>
-        <label className="op-field">Account / sales manager
+        <label className="op-field">Account manager
           <input className="op-input" list="op-managers" value={f.manager} onChange={(e) => set('manager', e.target.value)} />
           <datalist id="op-managers">{managers.map((m) => <option key={m} value={m} />)}</datalist>
         </label>
         <label className="op-field">Signed date
           <input className="op-input" type="date" value={f.signedDate} onChange={(e) => set('signedDate', e.target.value)} {...bad('signed')} />
-          <Err k="signed" />
+          {err("signed")}
         </label>
         <label className="op-field">Start date
           <input className="op-input" type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} {...bad('start')} />
-          <Err k="start" />
+          {err("start")}
         </label>
         <label className="op-field">End date
           <input className="op-input" type="date" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} {...bad('end')} />
-          <Err k="end" />
+          {err("end")}
         </label>
-        <label className="op-field">Workstations
+        <label className="op-field">Seats
           <input className="op-input" type="number" min={1} step={1} inputMode="numeric" value={f.workstations} onChange={(e) => set('workstations', e.target.value)} {...bad('ws')} />
-          <Err k="ws" />
+          {err("ws")}
         </label>
-        <label className="op-field">Price per workstation (₹)
+        {/* The price is per BILLING PERIOD (monthlyValue divides a quarterly price by 3), so the
+            label follows the cycle — a monthly figure typed for a quarterly client would cut its
+            revenue to a third. */}
+        <label className="op-field">Price per seat (₹ per {f.billing === 'quarterly' ? 'quarter' : 'month'})
           <input className="op-input" type="number" min={0} step="any" inputMode="decimal" value={f.pricePerWs} onChange={(e) => set('pricePerWs', e.target.value)} {...bad('price')} />
-          <Err k="price" />
+          {err("price")}
         </label>
-        <label className="op-field">Billing
+        <label className="op-field">Billing cycle
           <select className="op-input" value={f.billing} onChange={(e) => set('billing', e.target.value as Billing | '')}>
             <option value="">Not set</option>
             <option value="monthly">Monthly</option>
             <option value="quarterly">Quarterly</option>
           </select>
         </label>
-        <label className="op-field">Lock-in (months)
+        <label className="op-field">Lock-in period (months)
           <input className="op-input" type="number" min={0} step={1} value={f.lockinMonths} onChange={(e) => set('lockinMonths', e.target.value)} {...bad('lockin')} />
-          <Err k="lockin" />
+          {err("lockin")}
         </label>
-        <label className="op-field">Notice (months)
+        <label className="op-field">Notice period (months)
           <input className="op-input" type="number" min={0} step={1} value={f.noticeMonths} onChange={(e) => set('noticeMonths', e.target.value)} {...bad('notice')} />
-          <Err k="notice" />
+          {err("notice")}
         </label>
         <label className="op-field">Security deposit (₹)
           <input className="op-input" type="number" min={0} step="any" value={f.deposit} onChange={(e) => set('deposit', e.target.value)} {...bad('deposit')} />
-          <Err k="deposit" />
+          {err("deposit")}
         </label>
         <label className="op-field">Annual escalation (%)
           <input className="op-input" type="number" min={0} step="any" value={f.escalationPct} onChange={(e) => set('escalationPct', e.target.value)} {...bad('escalation')} />
-          <Err k="escalation" />
+          {err("escalation")}
         </label>
         <label className="op-field">Broker
           <input className="op-input" value={f.broker} onChange={(e) => set('broker', e.target.value)} />
         </label>
         <label className="op-field">Brokerage (%)
           <input className="op-input" type="number" min={0} step="any" value={f.brokerPct} onChange={(e) => set('brokerPct', e.target.value)} {...bad('brokerPct')} />
-          <Err k="brokerPct" />
+          {err("brokerPct")}
         </label>
       </div>
 
@@ -210,7 +239,7 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
         <legend>Seats by floor</legend>
         {rows.length === 0 && <p className="op-note">No floors yet. Add one to place these seats.</p>}
         {rows.map((r, i) => {
-          const upd = (patch: Partial<Row>) => setRows((p) => p.map((x) => (x.key === r.key ? { ...x, ...patch } : x)));
+          const upd = (patch: Partial<Row>) => { clearErr(['alloc']); setRows((p) => p.map((x) => (x.key === r.key ? { ...x, ...patch } : x))); };
           return (
             <div key={r.key} className="op-alloc-row">
               <select className="op-input" aria-label={`Floor, row ${i + 1}`} value={r.floorId} onChange={(e) => upd({ floorId: e.target.value })} {...(i === 0 ? bad('alloc') : {})}>
@@ -224,7 +253,7 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
             </div>
           );
         })}
-        <Err k="alloc" />
+        {err("alloc")}
         <div>
           <button
             type="button" className="ca-btn ca-btn-ghost ca-btn-sm"
@@ -235,8 +264,8 @@ export function AgreementForm({ snapshot, editing, allocations, clientId, onClos
 
       {showReason && (
         <label className="op-field op-override">Reason for exceeding capacity
-          <textarea className="op-input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} {...bad('override_reason')} />
-          <Err k="override_reason" />
+          <textarea className="op-input" rows={2} value={reason} onChange={(e) => { clearErr(['override_reason']); setReason(e.target.value); }} {...bad('override_reason')} />
+          {err("override_reason")}
           <span className="op-note">The reason is saved with the agreement.</span>
         </label>
       )}

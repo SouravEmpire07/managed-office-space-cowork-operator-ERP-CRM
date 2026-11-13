@@ -1,6 +1,6 @@
 import { attribution, monthlyValue } from '../domain/attribution';
 import { floorCode } from '../domain/codes';
-import { activeOn, addMonths } from '../domain/dates';
+import { activeOn, addMonths, lockinEndFrom } from '../domain/dates';
 import { byId } from '../domain/lookup';
 import type { Agreement, Building, Client, Snapshot } from '../domain/types';
 import { type Filters, filteredBuildings } from '../filters';
@@ -47,10 +47,10 @@ export function agreementsView(s: Snapshot, f: Filters): AgreementsView {
       id: 'agreements',
       title: 'Agreements',
       headers: [
-        { label: 'Client' }, { label: 'Stage' }, { label: 'Status' }, { label: 'Account / sales manager' }, { label: 'Signed' },
-        { label: 'Start' }, { label: 'End' }, { label: 'Workstations', numeric: true }, { label: 'Price / WS', numeric: true },
-        { label: 'Billing' }, { label: 'Monthly value', numeric: true }, { label: 'Lock-in (mo)', numeric: true },
-        { label: 'Notice (mo)', numeric: true }, { label: 'Deposit', numeric: true }, { label: 'Buildings' },
+        { label: 'Client' }, { label: 'Stage' }, { label: 'Status' }, { label: 'Account manager' }, { label: 'Signed' },
+        { label: 'Start' }, { label: 'End' }, { label: 'Seats', numeric: true }, { label: 'Price / seat', numeric: true },
+        { label: 'Billing' }, { label: 'Monthly value', numeric: true }, { label: 'Lock-in (months)', numeric: true },
+        { label: 'Notice (months)', numeric: true }, { label: 'Security deposit', numeric: true }, { label: 'Buildings' },
       ],
       rows,
       foot: null,
@@ -65,7 +65,7 @@ export type AgreementView = {
   stats: Stat[];
   tables: Table[];
   /** "Value counted once": the agreement's value, and how much of it reaches floors. */
-  countedOnce: { value: number | null; seatsNow: number; attributed: number; notAttributed: number | null; overAllocated: boolean };
+  countedOnce: { value: number | null; seatsNow: number; attributed: number | null; notAttributed: number | null; overAllocated: boolean };
   lockinEnds: string | null;
   noticeBy: string | null;
   buildings: Building[];
@@ -81,7 +81,8 @@ export function agreementView(s: Snapshot, f: Filters, agreementId: string): Agr
   const seats = als.filter((x) => activeOn(x, dt)).reduce((sum, x) => sum + x.workstations, 0);
   const scale = seats > a.workstations ? a.workstations / seats : 1;
   const inForce = a.stage === 'agreement_signed' && activeOn(a, dt);
-  const attSum = inForce && v != null ? (v * Math.min(seats, a.workstations)) / a.workstations : 0;
+  // Unknown value (no price or billing cycle) is unknown, never ₹0 — same rule as the rows.
+  const attSum = !inForce ? 0 : v != null ? (v * Math.min(seats, a.workstations)) / a.workstations : null;
   const rows: Table['rows'] = als.map((x) => {
     const fl = byId(s.floors, x.floorId)!;
     const b = byId(s.buildings, fl.buildingId)!;
@@ -113,10 +114,10 @@ export function agreementView(s: Snapshot, f: Filters, agreementId: string): Agr
       value: v,
       seatsNow: seats,
       attributed: attSum,
-      notAttributed: v != null && inForce ? v - attSum : null,
+      notAttributed: v != null && inForce && attSum != null ? v - attSum : null,
       overAllocated: seats > a.workstations,
     },
-    lockinEnds: a.lockinMonths ? addMonths(a.startDate, a.lockinMonths) : null,
+    lockinEnds: a.lockinMonths ? lockinEndFrom(a.startDate, a.lockinMonths) : null,
     noticeBy: a.endDate && a.noticeMonths ? addMonths(a.endDate, -a.noticeMonths) : null,
     buildings: [...new Set(als.map((x) => byId(s.buildings, byId(s.floors, x.floorId)!.buildingId)!))],
   };

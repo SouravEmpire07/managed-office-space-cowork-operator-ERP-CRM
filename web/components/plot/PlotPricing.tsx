@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-
-type ChargeType = 'percentage' | 'flat' | 'per_sqft'
+import { chargeAmount as priceChargeAmount, type ChargeType } from '@/lib/pricing'
 
 interface Charge {
   id: string
@@ -26,10 +25,9 @@ function inr(amount: number): string {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`
 }
 
+// Same formula the admin uses to store total_price (lib/pricing.ts).
 function chargeAmount(c: Charge, base: number, areaSqft: number | null): number {
-  if (c.charge_type === 'percentage') return (base * c.value) / 100
-  if (c.charge_type === 'per_sqft') return areaSqft ? c.value * areaSqft : 0
-  return c.value
+  return priceChargeAmount(c.charge_type, c.value, base, areaSqft)
 }
 
 function chargeHint(c: Charge, areaSqft: number | null): string | null {

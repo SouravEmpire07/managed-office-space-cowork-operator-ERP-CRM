@@ -1,13 +1,13 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { mapPgError } from './rpc';
 
 describe('mapPgError', () => {
   test('a business error maps onto its field with the fix', () => {
     expect(mapPgError({
-      code: 'P0001', message: 'Over rentable capacity on BLR02-F01 by 5.', details: 'override_reason',
+      code: 'P0001', message: 'Over billable seats on BLR02-F01 by 5.', details: 'override_reason',
       hint: 'Reduce seats, or give a reason to save anyway.',
     })).toEqual({
-      field: 'override_reason', message: 'Over rentable capacity on BLR02-F01 by 5.',
+      field: 'override_reason', message: 'Over billable seats on BLR02-F01 by 5.',
       fix: 'Reduce seats, or give a reason to save anyway.',
     });
   });
@@ -44,8 +44,35 @@ describe('mapPgError', () => {
     expect(mapPgError(fk('op_floors_building_id_fkey', 'op_floors'), 'op_floors', 'save'))
       .toEqual({ toast: 'Something went wrong — nothing was saved.' });
   });
-  test('anything else is a toast', () => {
-    expect(mapPgError({ code: '57014', message: 'timeout' })).toEqual({ toast: 'Something went wrong — nothing was saved.' });
-    expect(mapPgError({ message: 'fetch failed' })).toEqual({ toast: 'Something went wrong — nothing was saved.' });
+  test('an expired sign-in says to refresh, instead of the generic toast', () => {
+    const expired = { toast: 'Your sign-in expired — nothing was saved. Refresh the page and save again.' };
+    expect(mapPgError({ code: 'PGRST303', message: 'JWT expired' }, 'op_buildings', 'save')).toEqual(expired);
+    expect(mapPgError({ code: 'PGRST301', message: 'JWT expired' })).toEqual(expired);
+    expect(mapPgError({ message: 'JWT expired' })).toEqual(expired);
+  });
+  test('a column missing from the database (migration not applied) says so plainly', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const want = { toast: 'The database needs an update before this can be saved — nothing was saved. Ask an admin to apply the latest migration.' };
+      expect(mapPgError({ code: 'PGRST204', message: "Could not find the 'lease_start' column of 'op_buildings' in the schema cache" }, 'op_buildings', 'save')).toEqual(want);
+      expect(mapPgError({ code: '42703', message: 'column "lease_start" does not exist' }, 'op_buildings', 'save')).toEqual(want);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  test('a request that never reached the database says so', () => {
+    const offline = { toast: 'Could not reach the database — nothing was saved. Check your connection and try again.' };
+    expect(mapPgError({ message: 'TypeError: Failed to fetch' })).toEqual(offline);
+    expect(mapPgError({ message: 'fetch failed' })).toEqual(offline);
+    expect(mapPgError({ message: 'NetworkError when attempting to fetch resource.' })).toEqual(offline);
+  });
+  test('anything else is the generic toast, and the raw error is logged for diagnosis', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(mapPgError({ code: '57014', message: 'timeout' }, 'op_buildings')).toEqual({ toast: 'Something went wrong — nothing was saved.' });
+      expect(spy).toHaveBeenCalledWith('[workspace] unmapped database error', 'op_buildings', expect.objectContaining({ code: '57014', message: 'timeout' }));
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

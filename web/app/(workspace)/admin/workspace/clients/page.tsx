@@ -3,7 +3,7 @@ import { ClientActions } from '@/components/operator/forms/ClientForm';
 import DataTable from '@/components/operator/DataTable';
 import KeyFigures from '@/components/operator/KeyFigures';
 import { PageHead, Section } from '@/components/operator/Page';
-import { filterLine, serialiseFilters } from '@/lib/operator/filters';
+import { filterControlsFor, filterLine, serialiseFilters } from '@/lib/operator/filters';
 import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace } from '@/lib/operator/server';
@@ -35,7 +35,7 @@ export default async function ClientsPage({ searchParams }: Props) {
           {v.unpriced.length > 0 && <p className="op-note">{v.unpriced.join(', ')}: some agreements have no price, so current revenue is incomplete.</p>}
         </div>
         <div className="op-panel">
-          <h3>By account / sales manager</h3>
+          <h3>By account manager</h3>
           {v.byManager.length
             ? <TargetBars items={v.byManager.map((m) => ({ label: m.manager, note: `${m.clients} client${m.clients === 1 ? '' : 's'}${m.incomplete && m.rev ? ' · incomplete' : ''}`, rev: m.incomplete && !m.rev ? null : m.rev, target: m.target }))} />
             : <p className="op-muted">No data.</p>}
@@ -44,7 +44,7 @@ export default async function ClientsPage({ searchParams }: Props) {
       </div>
       <Section title="All clients">
         {v.tables.map((t) => (
-          <DataTable key={t.id} table={t} heading={null} filterLine={filterLine(ws.filters, ws.snapshot)} asOf={ws.filters.asOf} companyId={ws.company.id} />
+          <DataTable key={t.id} table={t} heading={null} filterLine={filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.clients(), null))} asOf={ws.filters.asOf} companyId={ws.company.id} />
         ))}
       </Section>
     </div>

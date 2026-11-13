@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { demoSnapshot } from './__fixtures__/demo';
-import { toCsv, toXlsx } from './export';
+import { toPdf, toXlsx } from './export';
 import { hasOperatorFeature } from './feature';
-import { filterLine, filteredBuildings, parseFilters, serialiseFilters } from './filters';
+import { filterControlsFor, filterLine, filteredBuildings, parseFilters, serialiseFilters } from './filters';
 import { isWorkspacePath, ownsPath, withFilters, WORKSPACE_ROOT } from './nav';
 import { logEvent } from './repo/rpc';
 import { date, exportValue, money, num, pct, rawValue, stage, stageCode, text } from './services/table';
@@ -35,9 +35,16 @@ describe('filters', () => {
     expect(filteredBuildings(s, parseFilters({ city: 'Bengaluru' }, s, TODAY)).map((b) => b.code)).toEqual(['BLR01', 'BLR02']);
     expect(filteredBuildings(s, parseFilters({ building: 'c3' }, s, TODAY)).map((b) => b.code)).toEqual(['HYD01']);
   });
-  test('the export filter line describes the filters', () => {
-    expect(filterLine(parseFilters({ building: 'c3', stages: 'agreement_signed', q: 'priya' }, s, TODAY), s))
+  test('the export filter line describes the filters the screen applies', () => {
+    const f = parseFilters({ building: 'c3', stages: 'agreement_signed', q: 'priya' }, s, TODAY);
+    expect(filterLine(f, s, filterControlsFor('/admin/workspace/clients', null)))
       .toBe('As of 04 Nov 2026 · City: All · Building: HYD01 · Stages: Agreement signed · Search: "priya"');
+  });
+  test('a filter carried over in the URL is not printed where the screen ignores it', () => {
+    const f = parseFilters({ building: 'c3', stages: 'agreement_signed', q: 'priya' }, s, TODAY);
+    expect(filterLine(f, s, filterControlsFor('/admin/workspace/reports', 'fin'))).toBe('As of 04 Nov 2026 · City: All · Building: HYD01');
+    expect(filterLine(f, s, filterControlsFor('/admin/workspace/reports', 'pipe'))).toBe('As of 04 Nov 2026 · Stages: Agreement signed');
+    expect(filterLine(f, s, filterControlsFor('/admin/workspace/buildings/x', null))).toBe('As of 04 Nov 2026');
   });
 });
 
@@ -77,15 +84,17 @@ describe('table cells', () => {
     expect(rawValue(date('2026-11-04'))).toBe('04 Nov 2026');
   });
   test('export values are what a person reads', () => {
-    expect(exportValue(stage('term_signed'))).toBe('Signed');
+    expect(exportValue(stage('term_signed'))).toBe('Term sheet signed');
     expect(exportValue(money(null))).toBe('Not available');
   });
 });
 
 describe('export files', () => {
   const t: Table = { id: 't', title: 'T', headers: [{ label: 'A' }, { label: 'B' }], rows: [{ cells: [text('x, "y"'), money(null)] }], foot: null };
-  test('CSV has a BOM, title, filter line, header and quoted cells', () => {
-    expect(toCsv(t, 'As of 04 Nov 2026')).toBe('﻿T — Workspace\nAs of 04 Nov 2026\n\nA,B\n"x, ""y""",Not available');
+  test('PDF export produces a PDF file', async () => {
+    const blob = await toPdf(t, 'As of 04 Nov 2026');
+    expect(blob.type).toBe('application/pdf');
+    expect(new TextDecoder('latin1').decode((await blob.arrayBuffer()).slice(0, 5))).toBe('%PDF-');
   });
   test('Excel export produces a non-empty workbook', async () => {
     const blob = await toXlsx(t, 'As of 04 Nov 2026');

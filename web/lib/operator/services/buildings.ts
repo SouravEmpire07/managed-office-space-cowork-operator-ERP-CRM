@@ -18,8 +18,8 @@ export function buildingsView(s: Snapshot, f: Filters): BuildingsView {
     title: 'Buildings',
     headers: [
       { label: 'Code' }, { label: 'Building' }, { label: 'City' }, { label: 'Micro-market' }, { label: 'Lock-in' },
-      { label: 'Area sq ft', numeric: true }, { label: 'Floors', numeric: true }, { label: 'Leasable', numeric: true },
-      { label: 'Rentable', numeric: true }, { label: 'Occupied', numeric: true }, { label: 'Committed', numeric: true },
+      { label: 'Area (sq ft)', numeric: true }, { label: 'Floors', numeric: true }, { label: 'Leasable floors', numeric: true },
+      { label: 'Billable seats', numeric: true }, { label: 'Occupied', numeric: true }, { label: 'Committed', numeric: true },
       { label: 'Pipeline', numeric: true }, { label: 'Available', numeric: true }, { label: 'Occupancy', numeric: true },
     ],
     rows: cs.map((b) => {
@@ -27,7 +27,7 @@ export function buildingsView(s: Snapshot, f: Filters): BuildingsView {
       return {
         href: routes.building(b.id),
         cells: [
-          text(b.code), text(b.name), text(b.city), text(b.microMarket), text(lockinStatusOf(b, dt)),
+          text(b.code), text(b.name), text(b.city), text(b.microMarket), text(lockinStatusOf(s, b, dt)),
           num(b.totalArea), num(st.floors), num(st.leasable), num(st.rent || null), num(st.occValid),
           num(st.com), num(st.pipe), num(st.available), pct(st.occPct),
         ],

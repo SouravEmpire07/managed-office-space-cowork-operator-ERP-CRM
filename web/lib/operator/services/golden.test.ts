@@ -7,6 +7,7 @@ import { parseFilters } from '../filters';
 import type { Snapshot } from '../domain/types';
 import { statKey } from './table';
 import { agreementsView } from './agreements';
+import { buildingView } from './building';
 import { buildingsView } from './buildings';
 import { clientsView } from './clients';
 import { financeView } from './finance';
@@ -45,4 +46,14 @@ test('no non-finite numbers on an empty snapshot', () => {
     trackerView(empty, f), qualityView(empty, f),
   ];
   for (const v of views) expect(JSON.stringify(v)).not.toMatch(/NaN|Infinity/);
+});
+
+test('no stat subtitle ever prints a raw "null" or "undefined" (a building with costs but no revenue)', () => {
+  const s = demoSnapshot();
+  const f = parseFilters({}, s, '2026-11-04');
+  for (const b of s.buildings) {
+    const bare = { ...s, agreements: [], allocations: [], charges: [] };
+    const v = buildingView(bare, f, b.id, 'floors');
+    for (const st of v?.stats ?? []) expect(`${st.label}: ${st.sub ?? ''}`).not.toMatch(/null|undefined/);
+  }
 });

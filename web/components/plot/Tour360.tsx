@@ -32,8 +32,16 @@ export default function Tour360({ tourUrl }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourUrl])
 
+  // Guards for the async import below: `initStarted` stops a second observer hit
+  // (scroll away + back before the chunk loads) from creating a 2nd viewer, and
+  // `mounted` stops a viewer being built on a detached node after unmount (it
+  // would never be destroyed — leaked WebGL context + auto-rotate loop).
+  const initStarted = useRef(false)
+  const mounted = useRef(true)
+
   async function initViewer() {
-    if (!containerRef.current) return
+    if (!containerRef.current || initStarted.current) return
+    initStarted.current = true
 
     try {
       // pannellum's build is a plain browser script: importing it only registers
@@ -41,6 +49,7 @@ export default function Tour360({ tourUrl }: Props) {
       await import('pannellum')
       const pannellum = (window as Window & { pannellum?: typeof import('pannellum') }).pannellum
       if (!pannellum) throw new Error('pannellum did not register')
+      if (!mounted.current || !containerRef.current) return
 
       viewerRef.current = pannellum.viewer(containerRef.current, {
         type: 'equirectangular',
@@ -63,7 +72,9 @@ export default function Tour360({ tourUrl }: Props) {
   }
 
   useEffect(() => {
+    mounted.current = true
     return () => {
+      mounted.current = false
       viewerRef.current?.destroy()
       viewerRef.current = null
     }

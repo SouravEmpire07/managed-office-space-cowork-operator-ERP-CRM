@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { demoSnapshot } from '../__fixtures__/demo';
 import { attribution } from './attribution';
-import { anniversariesBetween, buildingFinance, costParts, financeData, lockinStatusOf, seatPrice } from './finance';
+import { anniversariesBetween, buildingFinance, costParts, financeData, lockinStatusOf, rentInForce, seatPrice } from './finance';
 import { STAGES } from './stages';
 
 const AS_OF = '2026-11-04';
@@ -30,9 +30,25 @@ describe('seat price and lock-in', () => {
     expect(sp).toMatchObject({ source: 'calculated', seats: 290 });
     expect(sp.value).toBeCloseTo(8763.45, 2);
   });
-  test('lock-in status comes from the lock-in end date', () => {
-    expect(lockinStatusOf(B('BLR01'), AS_OF)).toBe('In lock-in');
-    expect(lockinStatusOf(B('BLR02'), AS_OF)).toBe('Out of lock-in');
+  test('lock-in status comes from the head lease (start + lock-in months), not the building record', () => {
+    expect(lockinStatusOf(s, B('BLR01'), AS_OF)).toBe('In lock-in'); // 2024-10-01 + 60 months
+    expect(lockinStatusOf(s, B('BLR02'), AS_OF)).toBe('Out of lock-in'); // 2025-01-01 + 18 months
+  });
+  test('a lease that has not started, or has ended, never puts the building "In lock-in"', () => {
+    const pun = B('PUN01');
+    const lease = s.leases.find((l) => l.buildingId === pun.id)!;
+    expect(lockinStatusOf(s, pun, '2025-12-31')).toBe('Lease not started'); // its lease starts later
+    const ended = { ...s, leases: s.leases.map((l) => (l.id === lease.id ? { ...l, endDate: '2026-12-31', lockinMonths: 60 } : l)) };
+    expect(lockinStatusOf(ended, pun, '2027-02-01')).toBe('Lease ended'); // ended inside its lock-in
+    expect(lockinStatusOf(ended, pun, '2026-12-01')).toBe('In lock-in');
+  });
+  test('rent shown on the building is the sum of every lease in force, like the P&L', () => {
+    const b = B('BLR01');
+    const one = s.leases.find((l) => l.buildingId === b.id && l.rent != null)!;
+    const two = { ...s, leases: [...s.leases, { ...one, id: 'extra', landlord: 'Second landlord', rent: 300000 }] };
+    expect(rentInForce(s, b, AS_OF)).toMatchObject({ rent: one.rent });
+    expect(rentInForce(two, b, AS_OF)).toMatchObject({ rent: (one.rent as number) + 300000 });
+    expect(rentInForce(two, b, AS_OF).leases).toHaveLength(2);
   });
 });
 

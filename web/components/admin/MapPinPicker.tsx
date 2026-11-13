@@ -122,7 +122,10 @@ export default function MapPinPicker({ latitude, longitude, onPinChange }: MapPi
     if (
       latitude === null || longitude === null ||
       isNaN(latitude) || isNaN(longitude) ||
-      !isFinite(latitude) || !isFinite(longitude)
+      !isFinite(latitude) || !isFinite(longitude) ||
+      // MapLibre's setLngLat THROWS outside these ranges, which would crash the
+      // whole form mid-typing (e.g. "129" on the way to "12.9").
+      Math.abs(latitude) > 90 || Math.abs(longitude) > 180
     ) return
 
     const lngLat: [number, number] = [longitude, latitude]

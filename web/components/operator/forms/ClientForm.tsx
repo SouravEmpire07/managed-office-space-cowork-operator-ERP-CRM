@@ -38,7 +38,7 @@ export function ClientForm({ snapshot, companyId, editing, onClose }: {
     >
       <div className="op-form-grid">
         <Field form={form} k="name" label="Name" value={f.name} onChange={set('name')} />
-        <Field form={form} k="alias" label="Alias (2 to 6 letters or digits)" value={f.alias} onChange={set('alias')} />
+        <Field form={form} k="alias" label="Client code (2–6 letters or digits)" value={f.alias} onChange={set('alias')} />
         <Field form={form} k="industry" label="Industry" value={f.industry} onChange={set('industry')} />
       </div>
     </ModalForm>

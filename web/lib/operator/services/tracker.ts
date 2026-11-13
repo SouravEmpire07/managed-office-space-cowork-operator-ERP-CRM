@@ -32,7 +32,7 @@ export function trackerView(s: Snapshot, f: Filters): TrackerView {
     tables: [{
       id: 'tracker',
       title: 'Lease tracker',
-      headers: [{ label: 'Date' }, { label: 'When' }, { label: 'Event' }, { label: 'Who' }],
+      headers: [{ label: 'Date' }, { label: 'Due' }, { label: 'Event' }, { label: 'Client / landlord' }],
       rows: ev.map((e) => ({ href: hrefOf(e), cells: [date(e.date), { ...num(e.days), display: whenLabel(e.days) }, text(e.type), { ...text(e.who), display: whoLabel(e.who) }] })),
       foot: null,
     }],

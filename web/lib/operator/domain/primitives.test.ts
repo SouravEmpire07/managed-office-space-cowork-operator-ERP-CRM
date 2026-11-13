@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { compareFloorCodes } from './codes';
 import { demoSnapshot } from '../__fixtures__/demo';
 import { floorCode, guessCategory } from './codes';
 import { activeOn, addMonths, daysBetween, fdate, todayInKolkata } from './dates';
@@ -47,7 +48,7 @@ describe('dates', () => {
 describe('stages', () => {
   test('five stages in sales order; only agreement_signed is contracted', () => {
     expect(STAGES).toEqual(['prospect', 'site_visit', 'loi', 'term_signed', 'agreement_signed']);
-    expect(STAGE_LABEL.term_signed).toBe('Signed');
+    expect(STAGE_LABEL.term_signed).toBe('Term sheet signed');
     expect(isContracted('term_signed')).toBe(false);
     expect(isContracted('agreement_signed')).toBe(true);
   });
@@ -76,5 +77,12 @@ describe('demo fixture', () => {
     expect(s.agreements.find((a) => a.id === 'a14')!.stage).toBe('term_signed');
     expect(f('f8')).toMatchObject({ buildingId: 'c2', leasable: true, rentableSeats: null });
     expect(s.leases.find((l) => l.id === 'e3')).toMatchObject({ rent: null, cam: 310000 });
+  });
+});
+
+describe('compareFloorCodes', () => {
+  test('keeps each building together, then floors in numeric order', () => {
+    const codes = ['BLR01-F02', 'BLR001-F02', 'BLR01-F10', 'BLR001-F01', 'BLR01-F01', 'BLR01-FG'];
+    expect([...codes].sort(compareFloorCodes)).toEqual(['BLR001-F01', 'BLR001-F02', 'BLR01-F01', 'BLR01-F02', 'BLR01-F10', 'BLR01-FG']);
   });
 });

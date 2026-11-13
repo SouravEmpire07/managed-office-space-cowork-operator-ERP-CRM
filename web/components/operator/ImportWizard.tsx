@@ -76,7 +76,7 @@ export default function ImportWizard({ snapshot, companyId }: { snapshot: Snapsh
     }
   }
 
-  async function useSample() {
+  async function loadSample() {
     setBusy(true);
     try {
       const bytes = new TextEncoder().encode(JSON.stringify(SAMPLE_ROWS));
@@ -195,7 +195,7 @@ export default function ImportWizard({ snapshot, companyId }: { snapshot: Snapsh
             <h3>No file handy?</h3>
             <p className="op-small">Load a sample sheet with {SAMPLE_ROWS.length} rows, including mistakes, to see how each row is checked.</p>
             <div className="op-actions">
-              <button type="button" className="ca-btn ca-btn-ghost" disabled={busy} onClick={() => void useSample()}>Load sample sheet</button>
+              <button type="button" className="ca-btn ca-btn-ghost" disabled={busy} onClick={() => void loadSample()}>Load sample sheet</button>
               <button type="button" className="ca-btn ca-btn-ghost op-btn-text" onClick={() => void downloadTemplate()}>Download template</button>
             </div>
             <p className="op-note">Checks include: building and floor exist, client alias format, whole-number seats, valid day-first dates, end after start, floor capacity, duplicates, and missing price (kept as not available).</p>
@@ -230,7 +230,7 @@ export default function ImportWizard({ snapshot, companyId }: { snapshot: Snapsh
           <thead>
             <tr>
               <th className="op-num">Excel row</th><th>Status</th><th>Building</th><th>Floor</th><th>Client</th>
-              <th className="op-num">Seats</th><th className="op-num">Price / WS</th><th>Findings and suggested fix</th>
+              <th className="op-num">Seats</th><th className="op-num">Price / seat</th><th>Findings and suggested fix</th>
             </tr>
           </thead>
           <tbody>

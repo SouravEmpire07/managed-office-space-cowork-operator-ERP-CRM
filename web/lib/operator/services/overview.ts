@@ -48,7 +48,7 @@ export function overviewView(s: Snapshot, f: Filters): OverviewView {
   return {
     stats: [
       stat('Buildings', 'num', cs.length, { sub: `${floors} floors · ${leasable} leasable` }),
-      stat('Rentable workstations', 'num', rent, { sub: `on ${valid} floor${plural(valid)} with capacity data` }),
+      stat('Billable seats', 'num', rent, { sub: `on ${valid} floor${plural(valid)} with capacity data` }),
       stat('Occupied', 'num', occ, { tone: 'occ', sub: rent ? `${pctf(occ / rent)} of rentable` : NOT_AVAILABLE }),
       stat('Future committed', 'num', com, { tone: 'com', sub: 'signed, starts later' }),
       stat('Pipeline', 'num', pipe, { tone: 'pipe', sub: 'not contracted' }),

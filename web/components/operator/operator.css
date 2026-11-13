@@ -203,12 +203,12 @@
 .op-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .op-table th {
   position: sticky; top: 0;
-  padding: 9px 12px; text-align: left; font-weight: 500; color: var(--op-ink2);
+  padding: 9px 12px; text-align: center; font-weight: 500; color: var(--op-ink2);
   background: var(--op-panel); border-bottom: 1px solid var(--op-line); white-space: nowrap;
 }
-.op-table td { padding: 9px 12px; border-bottom: 1px solid var(--op-line); vertical-align: top; color: var(--op-ink); white-space: nowrap; }
+.op-table td { padding: 9px 12px; border-bottom: 1px solid var(--op-line); vertical-align: top; color: var(--op-ink); white-space: nowrap; text-align: center; }
 .op-table tbody tr:last-child td { border-bottom: 0; }
-.op-table .op-num { text-align: right; white-space: nowrap; }
+.op-table .op-num { text-align: center; white-space: nowrap; }
 .op-table .op-wrap { white-space: normal; }
 .op-table tfoot td { font-weight: 600; border-top: 1px solid var(--op-line2); border-bottom: 0; }
 .op-table tbody tr:hover td { background: var(--op-paper); }
@@ -311,6 +311,9 @@ textarea.op-input { height: 64px; padding: 7px 9px; }
 .op-calc { display: flex; align-items: center; height: 34px; padding: 0 9px; font-size: 13.5px; color: var(--op-ink); background: var(--op-paper); border: 1px dashed var(--op-line2); border-radius: var(--op-r); }
 .op-hint { font-size: 12px; color: var(--op-ink3); }
 .op-field-err { font-size: 12px; color: var(--op-risk); }
+/* Calculated, read-only value inside a form (e.g. lock-in end, target revenue). */
+.op-computed { display: flex; align-items: center; height: 34px; padding: 0 9px; font-size: 13.5px; color: var(--op-ink); background: transparent; border: 1px dashed var(--op-line2); border-radius: var(--op-r); }
+.op-computed-hint { font-size: 11.5px; color: var(--op-ink2); }
 .op-form-error { margin: 12px 0 0; padding: 10px 12px; font-size: 13px; color: var(--op-ink); border-left: 3px solid var(--op-risk); background: var(--op-risk-bg); }
 .op-alloc { margin: 16px 0 0; padding: 12px; border: 1px solid var(--op-line); border-radius: var(--op-rp); display: flex; flex-direction: column; gap: 8px; }
 .op-alloc legend { padding: 0 6px; font-size: 12.5px; color: var(--op-ink2); }

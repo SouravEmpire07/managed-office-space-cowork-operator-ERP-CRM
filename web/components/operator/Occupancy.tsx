@@ -29,7 +29,7 @@ export function OccupancyBar({ occ, com, pipe, rentable, over = false }: { occ: 
       className={`op-bar${over ? ' op-over' : ''}`}
       role="img"
       aria-label={`Occupied ${occ}, committed ${com}, pipeline ${pipe}, of ${rentable} rentable`}
-      title={`Occupied ${occ} · Committed ${com} · Pipeline ${pipe} · Rentable ${rentable}`}
+      title={`Occupied ${occ} · Committed ${com} · Pipeline ${pipe} · Billable ${rentable}`}
     >
       {segments(occ, com, pipe, rentable)}
     </div>

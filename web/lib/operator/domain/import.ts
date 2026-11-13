@@ -1,5 +1,6 @@
 import { capValid, floorStats } from './capacity';
 import { floorCode } from './codes';
+import { isIsoDate } from './dates';
 import { STAGE_LABEL } from './stages';
 import type { Billing, Snapshot, Stage } from './types';
 
@@ -62,13 +63,14 @@ export function parseDate(v: unknown): string | null | 'bad' {
     return Number.isNaN(d.getTime()) ? 'bad' : d.toISOString().slice(0, 10);
   }
   const str = String(v).trim();
-  let m = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  const m = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
   if (m) {
     const iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    return Number.isNaN(new Date(iso).getTime()) ? 'bad' : iso;
+    // isIsoDate round-trips the date, so 31-02-2026 is 'bad' instead of rolling
+    // over to March (which op_import_date would then silently skip at commit).
+    return isIsoDate(iso) ? iso : 'bad';
   }
-  m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (m) return str;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return isIsoDate(str) ? str : 'bad';
   return 'bad';
 }
 
@@ -169,15 +171,18 @@ export function validateImport(raw: RawImportRow[], stage: Stage, s: Snapshot): 
     else seen[key] = excel;
 
     if (f && typeof ws === 'number' && ws > 0 && start && start !== 'bad') {
-      if (!capValid(f)) add('warn', 'This floor has no rentable capacity recorded, so availability cannot be checked.', 'Record the floor capacity.');
+      if (!capValid(f)) add('warn', 'This floor has no billable seats recorded, so availability cannot be checked.', 'Record the floor capacity.');
       else if (stage === 'agreement_signed') {
         const st = floorStats(s, f, start);
-        extra[f.id] = (extra[f.id] || 0) + ws;
         const rentable = f.rentableSeats as number;
-        const over = st.occ + st.com + extra[f.id] - rentable;
+        const over = st.occ + st.com + (extra[f.id] || 0) + ws - rentable;
         if (over > 0) {
           const fc = floorCode(b ?? undefined, f);
           add('error', `Floor ${fc} would be over capacity by ${over} seats (${rentable} rentable).`, `Reduce seats to ${Math.max(0, ws - over)} or raise the floor capacity.`);
+        } else if (!F.some((x) => x.sev === 'error')) {
+          // Only rows that will actually be imported use up capacity — the commit
+          // skips error rows, so counting them made later valid rows look full.
+          extra[f.id] = (extra[f.id] || 0) + ws;
         }
       }
     }

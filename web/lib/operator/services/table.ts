@@ -1,5 +1,5 @@
 import { fdate } from '../domain/dates';
-import { NOT_AVAILABLE } from '../domain/format';
+import { count, inr, NOT_AVAILABLE, pct as pctText } from '../domain/format';
 import { STAGE_LABEL } from '../domain/stages';
 import type { Stage } from '../domain/types';
 
@@ -89,3 +89,19 @@ export const stat = (label: string, kind: Stat['kind'], value: Stat['value'], ex
   ...(extra.tone ? { tone: extra.tone } : {}),
   ...(extra.exact ? { exact: true as const } : {}),
 });
+
+/** What a person reads in a cell — the screen and the PDF export both use this. */
+export function cellText(c: Cell): string | null {
+  if (c.display != null) return c.display;
+  if (c.value == null) return null;
+  if (c.value === '') return '';
+  switch (c.kind) {
+    case 'money': return inr(Number(c.value));
+    case 'num': return count(Number(c.value));
+    case 'decimal': return Number(c.value).toFixed(1);
+    case 'pct': return pctText(Number(c.value));
+    case 'date': return fdate(String(c.value));
+    case 'stage': return STAGE_LABEL[c.value as Stage] ?? String(c.value);
+    default: return String(c.value);
+  }
+}

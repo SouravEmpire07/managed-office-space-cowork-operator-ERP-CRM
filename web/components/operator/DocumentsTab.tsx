@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { DOC_CATEGORIES, guessCategory } from '@/lib/operator/domain/codes';
-import { fdate } from '@/lib/operator/domain/dates';
 import { count, inr } from '@/lib/operator/domain/format';
 import { type ScanField, type ScanFinding, scanText } from '@/lib/operator/domain/scan';
 import type { Building, DocCategory } from '@/lib/operator/domain/types';
@@ -33,17 +32,15 @@ const addedOn = (iso: string) =>
 
 /** The database column behind each field a scan can fill. */
 const COLUMN: Record<ScanField, string> = {
-  name: 'name', code: 'code', address: 'address', city: 'city', microMarket: 'micro_market', handoverRent: 'handover_rent',
-  currentRent: 'current_rent', lockinEnd: 'lockin_end', totalArea: 'total_area', totalSeats: 'total_seats', avgPrice: 'avg_price',
-  targetPrice: 'target_price', currentRevenue: 'current_revenue', parkingSlots: 'parking_slots', parkingCost: 'parking_cost',
+  name: 'name', code: 'code', address: 'address', city: 'city', microMarket: 'micro_market',
+  totalArea: 'total_area', targetPrice: 'target_price', parkingSlots: 'parking_slots', parkingCost: 'parking_cost',
   parkingRevenue: 'parking_revenue',
 };
-const MONEY: ReadonlySet<ScanField> = new Set(['handoverRent', 'currentRent', 'avgPrice', 'targetPrice', 'currentRevenue', 'parkingCost', 'parkingRevenue']);
+const MONEY: ReadonlySet<ScanField> = new Set(['targetPrice', 'parkingCost', 'parkingRevenue']);
 
 /** How a scanned or current value reads on screen. */
 function showValue(field: ScanField | null, v: string | number | null | undefined): string {
   if (v == null || v === '') return 'Not set';
-  if (field === 'lockinEnd') return fdate(String(v)) ?? String(v);
   if (typeof v === 'number') return (field && MONEY.has(field) ? inr(v) : count(v)) ?? String(v);
   return String(v);
 }
@@ -126,7 +123,7 @@ export default function DocumentsTab({ docs, companyId, building, canEdit }: {
     }
   }
 
-  async function useTicked() {
+  async function applyTicked() {
     if (!scan) return;
     const patch: Record<string, string | number> = {};
     scan.findings.forEach((f, i) => { if (f.field && scan.ticked.has(i)) patch[COLUMN[f.field]] = f.value; });
@@ -218,7 +215,7 @@ export default function DocumentsTab({ docs, companyId, building, canEdit }: {
             </table>
           </div>
           <div className="op-actions mt-2.5">
-            <button type="button" className="ca-btn" disabled={busy === 'scan' || scan.ticked.size === 0} onClick={() => void useTicked()}>Use ticked values</button>
+            <button type="button" className="ca-btn" disabled={busy === 'scan' || scan.ticked.size === 0} onClick={() => void applyTicked()}>Use ticked values</button>
             <button type="button" className="ca-btn ca-btn-ghost" onClick={() => setScan(null)}>Dismiss</button>
           </div>
         </div>

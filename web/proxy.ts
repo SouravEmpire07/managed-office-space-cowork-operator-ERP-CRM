@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { Database } from '@/types/database'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 import {
   companySlugFromHost,
   isMarketingHost,
@@ -46,6 +47,10 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Same `archive` schema as every other v1 client (lib/supabase/schema.ts).
+      // `public` belongs to v2 and has its own, DIFFERENT `companies` rows, so
+      // without this the gate checked admins/companies against the wrong tables.
+      db: { schema: V1_SCHEMA },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -107,11 +112,19 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
   // login page itself relocates company admins BEFORE minting a session, so
   // this branch is only reached by stale sessions / typed URLs.
   if (!isPublicAuthPage && admin.company_id !== null) {
-    const { data: ownCompany } = await supabase
+    const { data: ownCompany, error: companyErr } = await supabase
       .from('companies')
       .select('slug')
       .eq('id', admin.company_id)
       .maybeSingle()
+    if (companyErr) {
+      // Transient lookup failure: we can't tell which host is theirs. Don't sign them out
+      // (the session is fine) and don't redirect (login → projects → login would loop).
+      return new NextResponse('Admin is temporarily unavailable. Please refresh in a moment.', {
+        status: 503,
+        headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' },
+      })
+    }
     const ownSlug = ownCompany?.slug
     const onWrongHost =
       scope.type === 'platform' || (scope.type === 'tenant' && scope.slug !== ownSlug)
@@ -123,7 +136,15 @@ async function guardAdmin(request: NextRequest, scope: AdminScope): Promise<Next
       return NextResponse.redirect(url)
     }
     if (onWrongHost) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      // Their company row is gone (the lookup succeeded but found nothing), so
+      // there is no host to send them to. Redirecting a still-signed-in admin to
+      // /admin/login would bounce them straight back here (login → projects →
+      // login …). End THIS browser's session (scope 'local' — not every device's)
+      // so the login page can render.
+      await supabase.auth.signOut({ scope: 'local' })
+      const res = NextResponse.redirect(new URL('/admin/login', request.url))
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+      return res
     }
   }
 

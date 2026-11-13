@@ -32,6 +32,10 @@ export type FieldProblem = { field: string; message: string; fix: string };
 type PgError = { code?: string; message: string; details?: string; hint?: string };
 
 const TOAST = 'Something went wrong — nothing was saved.';
+/** PostgREST rejects the request with an expired access token (idle tab / laptop sleep). */
+const SESSION_EXPIRED = 'Your sign-in expired — nothing was saved. Refresh the page and save again.';
+/** supabase-js returns a code-less error when fetch itself fails (offline, DNS, server down). */
+const UNREACHABLE = 'Could not reach the database — nothing was saved. Check your connection and try again.';
 
 /** What blocks a delete, by the referencing foreign key. The message names the block; the fix names the action. */
 const BLOCKER = (message: string, fix: string): FieldProblem => ({ field: '_', message, fix });
@@ -54,7 +58,7 @@ const BLOCKED_DELETE: Partial<Record<OpTable, FieldProblem>> = {
 
 const DUPLICATE_FIELD: Partial<Record<OpTable, [string, string]>> = {
   op_buildings: ['code', 'Another building already uses this code.'],
-  op_clients: ['alias', 'Another client uses this alias.'],
+  op_clients: ['alias', 'Another client already uses this code.'],
   op_floors: ['label', 'This building already has that floor.'],
 };
 
@@ -75,7 +79,7 @@ const CHECK_FIELD: Record<string, FieldProblem> = {
   op_buildings_amounts_nonneg: NONNEG,
   op_floors_label_format: { field: 'label', message: 'Use a number, G or B.', fix: 'For example 3, G, B or 2B.' },
   op_floors_type: { field: 'type', message: 'Floor type is not one of the options.', fix: 'Pick from the list.' },
-  op_floors_rentable_le_total: { field: 'rentable', message: 'Rental seats cannot be more than total seats.', fix: 'Lower the rental seats or raise the total.' },
+  op_floors_rentable_le_total: { field: 'rentable', message: 'Billable seats cannot be more than total seats.', fix: 'Lower the rental seats or raise the total.' },
   op_floors_carpet_le_chargeable: { field: 'carpet', message: 'Carpet area cannot be more than chargeable area.', fix: 'Check both areas.' },
   op_floors_amounts_nonneg: NONNEG,
   op_clients_alias_format: { field: 'alias', message: 'Use 2–6 letters or digits.', fix: 'Capitals and digits only.' },
@@ -110,6 +114,20 @@ export function mapPgError(e: PgError, table?: OpTable, action?: 'save' | 'delet
     const [field, message] = DUPLICATE_FIELD[table]!;
     return { field, message, fix: 'Use a different value.' };
   }
+  // A column the app writes is missing from the database: a migration has not been applied yet.
+  if (e.code === 'PGRST204' || e.code === '42703') {
+    console.error('[workspace] database schema is behind the app', table, e);
+    return { toast: 'The database needs an update before this can be saved — nothing was saved. Ask an admin to apply the latest migration.' };
+  }
+  if (e.code === 'PGRST303' || e.code === 'PGRST301' || /JWT expired/i.test(e.message)) {
+    return { toast: SESSION_EXPIRED };
+  }
+  if (!e.code && /failed to fetch|fetch failed|networkerror|load failed/i.test(e.message)) {
+    return { toast: UNREACHABLE };
+  }
+  // Unrecognised: keep the user-facing message generic, but never throw the cause away —
+  // without this line a failed save is undiagnosable (it only ever said "Something went wrong").
+  console.error('[workspace] unmapped database error', table, e);
   return { toast: TOAST };
 }
 

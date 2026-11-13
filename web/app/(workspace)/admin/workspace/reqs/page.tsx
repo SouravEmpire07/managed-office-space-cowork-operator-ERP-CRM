@@ -16,7 +16,7 @@ const REQS: [string, string, string, string][] = [
   ['REQ-07', 'Occupancy only where valid rentable capacity exists', 'A floor with no capacity is shown dashed and "not available", and is excluded from totals; Data quality page', routes.quality()],
   ['REQ-08', 'Excel import with preview and row-level findings', 'Excel import: upload .xlsx/.csv or the sample sheet; ready/warning/error per Excel row with fixes; confirm step', routes.import()],
   ['REQ-09', 'Revenue, landlord costs, operating costs, contribution where available', 'Reports → Building financials; a building with missing rent or costs shows not available with the reason', routes.reports()],
-  ['REQ-10', 'Filters and Excel/CSV exports consistent with display', 'Top filter bar drives every screen; each table exports its displayed rows and totals with filters written in the file; self-check', routes.reports()],
+  ['REQ-10', 'Filters and PDF/Excel exports consistent with display', 'Top filter bar drives every screen; each table exports its displayed rows and totals with filters written in the file; self-check', routes.reports()],
   ['REQ-11', 'Supabase PostgreSQL after integration is verified', 'Storage and safety: storage status, storage checklist, one data layer', routes.settings()],
   ['REQ-12', 'Credentials protected; tests cannot mutate production', 'Masked keys, server-only service key; self-checks run on an in-memory copy; audit log', routes.settings()],
 ];

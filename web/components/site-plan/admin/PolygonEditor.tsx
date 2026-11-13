@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { V1_SCHEMA } from '@/lib/supabase/schema'
 import { toLeafletCoords, fromLeafletCoords, type PixelCoord } from '@/lib/leaflet-coords'
 import type { Database } from '@/types/database'
 
@@ -511,7 +512,7 @@ export default function PolygonEditor({
     const supabase = createBrowserClient()
     const channel = supabase
       .channel(`polygon-editor-${projectId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plots', filter: `project_id=eq.${projectId}` }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: V1_SCHEMA, table: 'plots', filter: `project_id=eq.${projectId}` }, (payload) => {
         const currentMap = mapRef.current
         if (!currentMap) return
 

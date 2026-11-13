@@ -12,7 +12,7 @@ export type GoldenTable = {
 };
 
 /** Demo stage code/label → the port's. The demo labels term_signed "Signed"; the port says "Signed". */
-const STAGE_FIX: Record<string, string> = { signed: 'agreement_signed', Signed: 'Signed' };
+const STAGE_FIX: Record<string, string> = { signed: 'agreement_signed', Signed: 'Term sheet signed' };
 
 export function normaliseGoldenTable(t: GoldenTable): GoldenTable {
   const stageCols = t.headers.map((h, i) => (h === 'Stage' ? i : -1)).filter((i) => i >= 0);

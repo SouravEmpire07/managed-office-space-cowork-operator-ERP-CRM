@@ -54,6 +54,17 @@ describe('readSheet with CSV', () => {
     const out = await readSheet(csv(`${head}BLR01,NWA,10,"₹1,23,000",01-12-2026,\n`));
     expect(parseNum(out[0].price)).toBe(123000);
   });
+
+  test('non-ASCII text in a BOM-less UTF-8 CSV arrives exactly as typed (not mojibake)', async () => {
+    const out = await readSheet(csv('Centre Code,Client ID,Client Name,Price/WS\nBLR01,ZOE,Zoë Café Pvt — ₹ Ltd,"₹9,000"\n'));
+    expect(out[0].name).toBe('Zoë Café Pvt — ₹ Ltd');
+    expect(out[0].price).toBe('₹9,000');
+  });
+
+  test('a UTF-8 CSV with a BOM reads the same, without the BOM leaking into the first header', async () => {
+    const out = await readSheet(csv('﻿Centre Code,Client ID,Client Name\nBLR01,ZOE,Zoë\n'));
+    expect(out[0]).toMatchObject({ code: 'BLR01', alias: 'ZOE', name: 'Zoë' });
+  });
 });
 
 test('sha256Hex matches the known digest of "abc"', async () => {

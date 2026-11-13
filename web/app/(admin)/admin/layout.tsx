@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { getAdminScope } from '@/lib/admin-scope'
 import AdminSidebar from '@/components/admin/AdminSidebar'
@@ -66,6 +67,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const scope = await getAdminScope()
+  // A tenant host whose slug matches no company (typo, or a company renamed in
+  // CompanyForm) must 404: every page only filters `if (scope.company)`, so a
+  // super-admin would otherwise see ALL tenants' data under the wrong name.
+  if (scope.type === 'tenant' && !scope.company) notFound()
   // The Workspace add-on link. False for everyone without it, so the sidebar is unchanged for them.
   const workspace = scope.type === 'tenant' && (await workspaceEnabled())
 

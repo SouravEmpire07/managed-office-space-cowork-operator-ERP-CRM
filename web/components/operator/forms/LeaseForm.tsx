@@ -55,12 +55,12 @@ export function LeaseForm({ companyId, buildingId, editing, onClose }: {
     >
       <div className="op-form-grid">
         <Field form={form} k="landlord" label="Landlord" value={f.landlord} onChange={set('landlord')} />
-        <Field form={form} k="start" label="Start date" type="date" value={f.startDate} onChange={set('startDate')} />
-        <Field form={form} k="end" label="End date" type="date" value={f.endDate} onChange={set('endDate')} />
-        <Field form={form} k="lockin" label="Lock-in (months)" type="number" int value={f.lockinMonths} onChange={set('lockinMonths')} />
-        <Field form={form} k="notice" label="Notice (months)" type="number" int value={f.noticeMonths} onChange={set('noticeMonths')} />
+        <Field form={form} k="start" label="Lease start date" type="date" value={f.startDate} onChange={set('startDate')} />
+        <Field form={form} k="end" label="Lease end date" type="date" value={f.endDate} onChange={set('endDate')} />
+        <Field form={form} k="lockin" label="Lock-in period (months)" type="number" int value={f.lockinMonths} onChange={set('lockinMonths')} />
+        <Field form={form} k="notice" label="Notice period (months)" type="number" int value={f.noticeMonths} onChange={set('noticeMonths')} />
         <Field form={form} k="rent" label="Rent (₹ per month)" type="number" value={f.rent} onChange={set('rent')} />
-        <Field form={form} k="cam" label="Common area charges (₹ per month)" type="number" value={f.cam} onChange={set('cam')} />
+        <Field form={form} k="cam" label="CAM – common area maintenance (₹ per month)" type="number" value={f.cam} onChange={set('cam')} />
         <Field form={form} k="escalation" label="Annual escalation (%)" type="number" value={f.escalationPct} onChange={set('escalationPct')} />
       </div>
     </ModalForm>

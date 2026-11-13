@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { guardSubmission } from '@/lib/abuse-guard'
@@ -71,11 +71,15 @@ export async function POST(request: NextRequest) {
 
   // Ping the owner — best-effort, never blocks the lead.
   const ownerEmail = process.env.BILLING_EMAIL_REPLY_TO ?? 'business@xploresft.com'
-  sendBillingEmail(ownerEmail, 'BookSFT — new walkthrough request', [
-    `${cleanName}${company_name?.trim() ? ` (${company_name.trim()})` : ''}`,
-    `${cleanPhone}${city?.trim() ? ` · ${city.trim()}` : ''}`,
-    'Full list: admin → BookSFT Leads.',
-  ]).catch(() => {})
+  // after(): runs once the response is sent but keeps the function alive until it
+  // finishes — a bare un-awaited promise can be frozen mid-send on Vercel.
+  after(() =>
+    sendBillingEmail(ownerEmail, 'BookSFT — new walkthrough request', [
+      `${cleanName}${company_name?.trim() ? ` (${company_name.trim()})` : ''}`,
+      `${cleanPhone}${city?.trim() ? ` · ${city.trim()}` : ''}`,
+      'Full list: admin → BookSFT Leads.',
+    ]).catch(() => {}),
+  )
 
   return NextResponse.json({ success: true, id: lead.id })
 }

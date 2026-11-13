@@ -82,6 +82,8 @@ export default function MaplibreMap({ projects, landmarks, companyName, initialS
   const markersRef = useRef<Array<{ marker: maplibregl.Marker; el: HTMLElement }>>([])
   const landmarkMarkersRef = useRef<maplibregl.Marker[]>([])
   const mapRef = useRef<maplibregl.Map | null>(null)
+  // Sequence number for pin-click panel fetches (see handlePinClick).
+  const panelReqRef = useRef(0)
   const router = useRouter()
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null)
 
@@ -285,10 +287,14 @@ export default function MaplibreMap({ projects, landmarks, companyName, initialS
 
     const supabase = createBrowserClient()
 
+    // Fast pin A → pin B clicks: drop A's response if it resolves after B's,
+    // or B's panel would show A's availability and starting price.
+    const reqId = ++panelReqRef.current
     const plotsRes = await supabase
       .from('plots')
       .select('status, total_price')
       .eq('project_id', project.id)
+    if (reqId !== panelReqRef.current) return
 
     const plots = (plotsRes.data ?? []) as { status: string; total_price: number | null }[]
     let availableCount = 0

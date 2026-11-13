@@ -42,11 +42,18 @@ export function clientsView(s: Snapshot, f: Filters): ClientsView {
     const fin = clientFin(s, cl, dt, filtered ? cids : null, filtered, f.stages);
     if (q && !`${cl.name} ${cl.alias} ${cl.industry || ''} ${fin.managers.join(' ')}`.toLowerCase().includes(q)) continue;
     const buildings = [...new Set(fl.map((x) => byId(s.buildings, x.buildingId)!.code))];
-    const occupied = als
-      .filter((x) => stageOf(s, x) === 'agreement_signed' && activeOn(x, dt) && fl.some((fx) => fx.id === x.floorId))
+    // Occupied seats are revenue seats: signed agreements in force, whatever stages the filter
+    // shows — the same rule as current revenue (clientFin), so revenue per seat never divides
+    // revenue by a stage-filtered seat count (pipeline-only used to show revenue with 0 seats).
+    const occupied = s.allocations
+      .filter((x) => stageOf(s, x) === 'agreement_signed' && activeOn(x, dt) && s.agreements.some((a) => a.id === x.agreementId && a.clientId === cl.id))
+      .filter((x) => { const fx = byId(s.floors, x.floorId); return Boolean(fx) && cids.has(fx!.buildingId); })
       .reduce((sum, x) => sum + x.workstations, 0);
     list.push({ client: cl, agreements: ags, buildings, floors: fl, occupied, fin });
   }
+  // The snapshot keeps whatever order Postgres returned (no ORDER BY), so sort here:
+  // by name, case- and accent-insensitive, so the table reads like a directory.
+  list.sort((p, r) => p.client.name.localeCompare(r.client.name, 'en', { sensitivity: 'base' }));
 
   const active = list.filter((x) => x.fin.parts.length);
   const tRev = active.reduce((sum, x) => sum + (x.fin.rev || 0), 0);
@@ -60,7 +67,9 @@ export function clientsView(s: Snapshot, f: Filters): ClientsView {
 
   const byMgr = new Map<string, ManagerTotal>();
   for (const x of active) {
-    const ms = new Set(x.agreements.filter((a) => a.stage === 'agreement_signed' && activeOn(a, dt)).map((a) => a.manager || 'Unassigned'));
+    // Revenue is split over the managers of the agreements that EARN it (signed, in force),
+    // not the stage-filtered list — otherwise pipeline-only showed revenue but no managers.
+    const ms = new Set(s.agreements.filter((a) => a.clientId === x.client.id && a.stage === 'agreement_signed' && activeOn(a, dt)).map((a) => a.manager || 'Unassigned'));
     const share = 1 / Math.max(1, ms.size);
     for (const m of ms) {
       const t = byMgr.get(m) ?? { manager: m, rev: 0, target: 0, clients: 0, incomplete: false };
@@ -76,15 +85,21 @@ export function clientsView(s: Snapshot, f: Filters): ClientsView {
     id: 'clients',
     title: 'Clients',
     headers: [
-      { label: 'Client' }, { label: 'Alias' }, { label: 'Account / sales manager' }, { label: 'Industry' },
+      { label: 'Client' }, { label: 'Code' }, { label: 'Account manager' }, { label: 'Industry' },
       { label: 'Agreements', numeric: true }, { label: 'Buildings' }, { label: 'Floors', numeric: true },
       { label: 'Occupied seats', numeric: true }, { label: 'Current revenue / month', numeric: true },
-      { label: 'Target revenue / month', numeric: true }, { label: 'Achieved', numeric: true },
+      { label: 'Target revenue / month', numeric: true }, { label: '% of target', numeric: true },
     ],
     rows: list.map((x) => ({
       href: routes.client(x.client.id),
       cells: [
-        text(x.client.name), text(x.client.alias), text(x.fin.managers.join(', ')), text(x.client.industry),
+        // The manager lives on each agreement, so a client with none has no manager to show —
+        // say that, rather than "Not available" (which reads like missing data).
+        text(x.client.name), text(x.client.alias),
+        // Checked against ALL agreements, not the stage-filtered ones: a pipeline-only client
+        // viewed under "Agreement signed only" has agreements, just none in view.
+        text(s.agreements.some((a) => a.clientId === x.client.id) ? x.fin.managers.join(', ') : 'No agreement yet'),
+        text(x.client.industry),
         num(x.agreements.length), text(x.buildings.join(', ')), num(new Set(x.floors.map((fx) => fx.id)).size),
         num(x.occupied), money(x.fin.rev), money(x.fin.target), pct(x.fin.pct),
       ],
@@ -139,7 +154,7 @@ export function clientView(s: Snapshot, f: Filters, clientId: string): ClientVie
     title: `${cl.alias} buildings and floors`,
     headers: [
       { label: 'Building' }, { label: 'Floor' }, { label: 'Stage' }, { label: 'Seats', numeric: true }, { label: 'From' }, { label: 'To' },
-      { label: 'Current revenue / month', numeric: true }, { label: 'Target revenue / month', numeric: true }, { label: 'Achieved', numeric: true },
+      { label: 'Current revenue / month', numeric: true }, { label: 'Target revenue / month', numeric: true }, { label: '% of target', numeric: true },
     ],
     rows: s.allocations.filter((x) => ags.some((a) => a.id === x.agreementId)).map((x) => {
       const a = byId(s.agreements, x.agreementId)!;
@@ -164,8 +179,8 @@ export function clientView(s: Snapshot, f: Filters, clientId: string): ClientVie
     id: `cag-${cl.id}`,
     title: `${cl.alias} agreements`,
     headers: [
-      { label: 'Stage' }, { label: 'Status' }, { label: 'Account / sales manager' }, { label: 'Start' }, { label: 'End' },
-      { label: 'Workstations', numeric: true }, { label: 'Price / WS', numeric: true }, { label: 'Billing' }, { label: 'Monthly value', numeric: true },
+      { label: 'Stage' }, { label: 'Status' }, { label: 'Account manager' }, { label: 'Start' }, { label: 'End' },
+      { label: 'Seats', numeric: true }, { label: 'Price / seat', numeric: true }, { label: 'Billing' }, { label: 'Monthly value', numeric: true },
     ],
     rows: ags.map((a) => ({
       href: routes.agreement(a.id),
@@ -192,7 +207,7 @@ export function clientView(s: Snapshot, f: Filters, clientId: string): ClientVie
     managers: [...new Set(ags.map((a) => a.manager).filter((m): m is string => Boolean(m)))],
     stats: [
       stat('Occupied now', 'num', fin.seats, { sub: 'workstations' }),
-      stat('Current revenue', 'money', fin.rev, { sub: fin.revNA ? 'incomplete: an agreement has no price' : 'per month, in force' }),
+      stat('Current revenue', 'money', fin.rev, { sub: fin.revNA ? 'incomplete: an agreement has no price or billing cycle' : 'per month, in force' }),
       stat('Target revenue', 'money', fin.target, { sub: 'seats × building target price' }),
       stat('Achieved', 'pct', fin.pct, {
         tone: fin.pct != null && fin.pct < 0.9 ? 'pipe' : 'occ',

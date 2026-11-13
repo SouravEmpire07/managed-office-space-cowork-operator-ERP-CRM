@@ -3,3 +3,13 @@ allowBuilds:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+overrides:
+  # GHSA DoS in <2.11.0 (transitive via next). Drop once next ships >=2.11.0.
+  baseline-browser-mapping: ">=2.11.0"
+auditConfig:
+  ignoreGhsas:
+    # maplibre-gl DOM.sanitize() XSS — fixed only in v6 (breaking major). NOT
+    # reachable here: the app never calls Popup.setHTML (only setText). Remove
+    # this entry when upgrading maplibre-gl to >=6.4.1. Re-check with:
+    #   grep -rn "setHTML" app components lib
+    - GHSA-jrc7-96c5-q579

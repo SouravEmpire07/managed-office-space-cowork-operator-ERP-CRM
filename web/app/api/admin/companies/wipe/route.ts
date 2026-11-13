@@ -103,8 +103,19 @@ export async function POST(request: NextRequest) {
   }
 
   // 1) Tenant admins (rows + auth users) — see header comment for why first.
-  const { data: tenantAdmins } = await db.from('admins').select('id').eq('company_id', company_id)
-  await db.from('admins').delete().eq('company_id', company_id)
+  // Abort on ANY failure here: if an admin row survived, deleting the company
+  // below would SET NULL its company_id and silently make it a super-admin.
+  const { data: tenantAdmins, error: adminsReadErr } = await db
+    .from('admins')
+    .select('id')
+    .eq('company_id', company_id)
+  if (adminsReadErr) {
+    return NextResponse.json({ error: 'admins_read_failed', detail: adminsReadErr.message }, { status: 500 })
+  }
+  const { error: adminsDelErr } = await db.from('admins').delete().eq('company_id', company_id)
+  if (adminsDelErr) {
+    return NextResponse.json({ error: 'admins_delete_failed', detail: adminsDelErr.message }, { status: 500 })
+  }
   for (const a of tenantAdmins ?? []) {
     await db.auth.admin.deleteUser(a.id).catch(() => {})
   }
@@ -131,6 +142,14 @@ export async function POST(request: NextRequest) {
   }
 
   // 5) The company row — cascades subscription, landlords, landmarks, notices.
+  // Last guard against the SET NULL → super-admin promotion described above.
+  const { count: leftoverAdmins, error: leftoverErr } = await db
+    .from('admins')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', company_id)
+  if (leftoverErr || (leftoverAdmins ?? 0) > 0) {
+    return NextResponse.json({ error: 'admins_still_attached' }, { status: 500 })
+  }
   const { error: companyErr } = await db.from('companies').delete().eq('id', company_id)
   if (companyErr) {
     return NextResponse.json({ error: 'company_delete_failed', detail: companyErr.message }, { status: 500 })

@@ -1,7 +1,8 @@
 import type L from 'leaflet'
 
-// DB stores polygon_coordinates as [[x, y], ...] where x = pixels from left edge,
-// y = pixels from top edge of the site plan image.
+// DB stores polygon_coordinates as [[x, y], ...] where x = pixels from the LEFT edge
+// and y = the Leaflet lat value: 0 is the image BOTTOM, imageH is the image TOP
+// (the opposite of SVG/CSS). SVG/canvas renderers must use y_svg = imageH - y_db.
 // Leaflet CRS.Simple maps: lat = y (vertical), lng = x (horizontal).
 
 export type PixelCoord = [number, number]

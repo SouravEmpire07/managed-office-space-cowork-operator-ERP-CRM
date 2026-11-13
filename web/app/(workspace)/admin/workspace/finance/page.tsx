@@ -5,7 +5,7 @@ import KeyFigures from '@/components/operator/KeyFigures';
 import { PageHead, Section } from '@/components/operator/Page';
 import Tabs from '@/components/operator/Tabs';
 import { fdate } from '@/lib/operator/domain/dates';
-import { filterLine, serialiseFilters } from '@/lib/operator/filters';
+import { filterControlsFor, filterLine, serialiseFilters } from '@/lib/operator/filters';
 import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace, tabOf } from '@/lib/operator/server';
@@ -33,7 +33,7 @@ export default async function FinancePage({ searchParams }: Props) {
   const tab = tabOf(sp.tab, FINANCE_TABS, 'overview');
   const v = financeView(ws.snapshot, ws.filters, tab);
   const qs = serialiseFilters(ws.filters, ws.today);
-  const line = filterLine(ws.filters, ws.snapshot);
+  const line = filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.finance(), tab));
   const n = v.data.rows.length;
   const gaps = v.data.rows.filter((r) => r.totalCost == null).map((r) => r.building.code);
   const chartGaps = [...new Set(v.forecast.flatMap((p) => p.costGaps))];

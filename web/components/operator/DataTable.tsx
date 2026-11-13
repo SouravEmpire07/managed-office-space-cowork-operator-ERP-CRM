@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
-import { exportFileName, toCsv, toXlsx } from '@/lib/operator/export';
+import { exportFileName, toPdf, toXlsx } from '@/lib/operator/export';
 import { logEvent } from '@/lib/operator/repo/rpc';
 import type { Table } from '@/lib/operator/services/table';
 import { createBrowserClient } from '@/lib/operator/supabase/client';
 import { cellNode, cellText, NotAvailable } from './cells';
 
 /**
- * A Workspace table with CSV / Excel export. The export serialises exactly the Table
+ * A Workspace table with PDF / Excel export. The export serialises exactly the Table
  * the screen shows, so a file can never disagree with the page; the filter line is
  * written at the top of the file. Each export is logged (best effort).
  */
@@ -42,16 +42,16 @@ export default function DataTable({ table, filterLine, asOf, companyId, heading,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function exportAs(format: 'csv' | 'xlsx') {
+  async function exportAs(format: 'pdf' | 'xlsx') {
     setBusy(true);
     setError(null);
     try {
       const name = exportFileName(table, asOf);
-      if (format === 'csv') download(new Blob([toCsv(table, filterLine)], { type: 'text/csv;charset=utf-8' }), `${name}.csv`);
+      if (format === 'pdf') download(await toPdf(table, filterLine), `${name}.pdf`);
       else download(await toXlsx(table, filterLine), `${name}.xlsx`);
       void logEvent(createBrowserClient(), companyId, 'export', { table: table.id, format, rows: table.rows.length });
     } catch {
-      setError('The file could not be created. Try CSV instead.');
+      setError(`The ${format === 'pdf' ? 'PDF' : 'Excel'} file could not be created. Try ${format === 'pdf' ? 'Excel' : 'PDF'} instead.`);
     } finally {
       setBusy(false);
     }
@@ -63,7 +63,7 @@ export default function DataTable({ table, filterLine, asOf, companyId, heading,
         {note ? <p className="op-small op-muted m-0">{note}</p> : heading !== null ? <h3>{heading ?? table.title}</h3> : <span />}
         <div className="op-actions">
           {extra}
-          <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" disabled={busy} onClick={() => exportAs('csv')}>Export CSV</button>
+          <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" disabled={busy} onClick={() => exportAs('pdf')}>Export PDF</button>
           <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm" disabled={busy} onClick={() => exportAs('xlsx')}>Export Excel</button>
         </div>
       </div>

@@ -18,7 +18,7 @@ describe('floorStats', () => {
     expect(F('f7')).toMatchObject({ occ: 24, pipe: 70, available: 96 });
   });
   test('no rentable capacity → figures are null with a reason', () => {
-    expect(F('f8')).toMatchObject({ valid: false, occPct: null, available: null, reason: 'Rentable capacity not recorded' });
+    expect(F('f8')).toMatchObject({ valid: false, occPct: null, available: null, reason: 'Billable seats not recorded' });
     expect(F('f1').reason).toBe('Not leasable');
   });
 });

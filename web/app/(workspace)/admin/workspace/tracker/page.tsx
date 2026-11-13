@@ -1,7 +1,8 @@
 import DataTable from '@/components/operator/DataTable';
 import KeyFigures from '@/components/operator/KeyFigures';
 import { PageHead } from '@/components/operator/Page';
-import { filterLine } from '@/lib/operator/filters';
+import { filterControlsFor, filterLine } from '@/lib/operator/filters';
+import { routes } from '@/lib/operator/routes';
 import { loadWorkspace } from '@/lib/operator/server';
 import { trackerView } from '@/lib/operator/services/tracker';
 
@@ -19,7 +20,7 @@ export default async function TrackerPage({ searchParams }: Props) {
       <KeyFigures stats={v.stats} />
       <div className="mt-4">
         {v.tables.map((t) => (
-          <DataTable key={t.id} table={t} heading={null} filterLine={filterLine(ws.filters, ws.snapshot)} asOf={ws.filters.asOf} companyId={ws.company.id} empty="Nothing due." />
+          <DataTable key={t.id} table={t} heading={null} filterLine={filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.tracker(), null))} asOf={ws.filters.asOf} companyId={ws.company.id} empty="Nothing due." />
         ))}
       </div>
     </div>

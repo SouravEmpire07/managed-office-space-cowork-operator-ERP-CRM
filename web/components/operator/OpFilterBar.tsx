@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { Filters } from '@/lib/operator/filters';
-import { parseFilters, serialiseFilters } from '@/lib/operator/filters';
+import { filterControlsFor, parseFilters, serialiseFilters } from '@/lib/operator/filters';
 import type { Building, Stage } from '@/lib/operator/domain/types';
 import { THEME_COOKIE, THEME_MAX_AGE, type Theme } from '@/lib/operator/theme';
 import StageSelect from './StageSelect';
@@ -53,18 +53,24 @@ export default function OpFilterBar({ today, buildings, theme: initialTheme }: P
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const inCity = useMemo(() => buildings.filter((b) => !filters.city || b.city === filters.city), [buildings, filters.city]);
-  const isDefault = filters.asOf === today && !filters.city && !filters.buildingId && !filters.q && filters.stages.length === 5;
+  // Only the controls this screen actually reads (filterControlsFor mirrors the services).
+  const { controls, searchHint } = filterControlsFor(pathname, search.get('tab'));
+  const has = (c: Parameters<typeof controls.has>[0]) => controls.has(c);
+  // "Clear filters" only counts what is visible here, so it never appears for an invisible filter.
+  const isDefault = (!has('asOf') || filters.asOf === today) && (!has('place') || (!filters.city && !filters.buildingId))
+    && (!has('search') || !filters.q) && (!has('stages') || filters.stages.length === 5);
 
   return (
-    <div ref={bar} className="op-filter" role="search" aria-label="Workspace filters">
-      <label>
+    <div ref={bar} className="op-filter" role={controls.size ? 'search' : undefined} aria-label={controls.size ? 'Workspace filters' : undefined}>
+      {has('asOf') && <label>
         As of
         <input
           type="date"
           value={filters.asOf}
           onChange={(e) => e.target.value && go({ ...filters, asOf: e.target.value })}
         />
-      </label>
+      </label>}
+      {has('place') && <>
       <label>
         City
         <select value={filters.city ?? ''} onChange={(e) => go({ ...filters, city: e.target.value || null, buildingId: null })}>
@@ -79,13 +85,14 @@ export default function OpFilterBar({ today, buildings, theme: initialTheme }: P
           {inCity.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
         </select>
       </label>
-      <StageSelect value={filters.stages} onChange={(stages: Stage[]) => go({ ...filters, stages })} />
-      <label>
+      </>}
+      {has('stages') && <StageSelect value={filters.stages} onChange={(stages: Stage[]) => go({ ...filters, stages })} />}
+      {has('search') && <label>
         <span className="sr-only">Search</span>
         <input
           type="search"
           value={q}
-          placeholder="Search clients, managers"
+          placeholder={searchHint}
           onChange={(e) => {
             const v = e.target.value;
             setQ(v);
@@ -93,8 +100,8 @@ export default function OpFilterBar({ today, buildings, theme: initialTheme }: P
             timer.current = setTimeout(() => go({ ...filters, q: v.trim() }), 180);
           }}
         />
-      </label>
-      {!isDefault && (
+      </label>}
+      {controls.size > 0 && !isDefault && (
         <button type="button" className="ca-btn ca-btn-ghost ca-btn-sm op-btn-text" onClick={() => go({ asOf: today, city: null, buildingId: null, stages: ['prospect', 'site_visit', 'loi', 'term_signed', 'agreement_signed'], q: '' })}>
           Clear filters
         </button>

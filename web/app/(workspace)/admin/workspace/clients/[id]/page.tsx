@@ -6,7 +6,7 @@ import DataTable from '@/components/operator/DataTable';
 import KeyFigures from '@/components/operator/KeyFigures';
 import { PageHead, Section } from '@/components/operator/Page';
 import { inr } from '@/lib/operator/domain/format';
-import { filterLine, serialiseFilters } from '@/lib/operator/filters';
+import { filterControlsFor, filterLine, serialiseFilters } from '@/lib/operator/filters';
 import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace } from '@/lib/operator/server';
@@ -25,7 +25,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
   const v = clientView(ws.snapshot, ws.filters, id);
   if (!v) notFound();
   const qs = serialiseFilters(ws.filters, ws.today);
-  const line = filterLine(ws.filters, ws.snapshot);
+  const line = filterLine(ws.filters, ws.snapshot, filterControlsFor(routes.client(id), null));
   const [where, agreements] = v.tables;
   return (
     <div className="op-page">

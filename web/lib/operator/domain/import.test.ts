@@ -12,6 +12,12 @@ describe('parsing cells', () => {
     expect(parseDate('garbage')).toBe('bad');
     expect(parseDate('')).toBeNull();
   });
+  test('impossible calendar dates are flagged instead of rolling over', () => {
+    expect(parseDate('31-02-2026')).toBe('bad');
+    expect(parseDate('2026-02-31')).toBe('bad');
+    expect(parseDate('2026-13-01')).toBe('bad');
+    expect(parseDate('29-02-2028')).toBe('2028-02-29');
+  });
   test('numbers strip ₹, commas and spaces', () => {
     expect(parseNum('₹1,23,000')).toBe(123000);
     expect(parseNum(' 42 ')).toBe(42);
@@ -55,6 +61,13 @@ describe('validateImport', () => {
   test('real Excel row numbers are kept when present', () => {
     const rows = validateImport([{ ...SAMPLE_ROWS[0], excel: 12 }], 'agreement_signed', demoSnapshot());
     expect(rows[0].excel).toBe(12);
+  });
+  test('a row rejected for capacity does not use up seats for later rows', () => {
+    const huge = { ...SAMPLE_ROWS[0], alias: 'BIG', ws: 100000 };
+    const small = { ...SAMPLE_ROWS[0], alias: 'SML', ws: 1 };
+    const [a, b] = validateImport([huge, small], 'agreement_signed', demoSnapshot());
+    expect(a.findings.some((f) => f.msg.includes('over capacity'))).toBe(true);
+    expect(b.findings.some((f) => f.msg.includes('over capacity'))).toBe(false);
   });
   test('parsed rows carry resolved ids for the commit step', () => {
     const [r] = validateImport([SAMPLE_ROWS[0]], 'agreement_signed', demoSnapshot());

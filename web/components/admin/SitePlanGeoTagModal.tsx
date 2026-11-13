@@ -140,11 +140,14 @@ export default function SitePlanGeoTagModal({
 
   const selected = items.find((it) => it.id === selectedId) ?? null
 
+  // Escape closes the modal — but NOT while the cutout editor is open on top of
+  // it, or one keypress would discard unsaved placements and brush strokes.
   useEffect(() => {
+    if (editorOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, editorOpen])
 
   // ── Load decorators ────────────────────────────────────────────────────────
   useEffect(() => {

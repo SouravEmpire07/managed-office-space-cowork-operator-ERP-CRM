@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import type { Building, Snapshot } from '@/lib/operator/domain/types';
+import { buildingStats } from '@/lib/operator/domain/capacity';
+import { fdate, todayInKolkata } from '@/lib/operator/domain/dates';
+import { buildingLockin, rentInForce } from '@/lib/operator/domain/finance';
+import { count, inr } from '@/lib/operator/domain/format';
 import { validateBuilding } from '@/lib/operator/domain/validate';
 import { insertRow, updateRow } from '@/lib/operator/repo/write';
 import { routes } from '@/lib/operator/routes';
@@ -9,7 +13,12 @@ import { createBrowserClient } from '@/lib/operator/supabase/client';
 import ModalForm from './ModalForm';
 import { DeleteButton, Field, num, str, text, useSaveForm } from './shared';
 
-/** Add / edit a building. */
+/**
+ * Add / edit a building. Only what belongs to the BUILDING is typed here. Rent, lease start and
+ * lock-in come from the landlord lease (Landlord lease tab); billable seats are the sum of the
+ * floors (Floors tab). They are shown read-only so there is exactly one place to change each —
+ * typed copies used to disagree with the lease and floors and skewed the P&L and targets.
+ */
 export function BuildingForm({ snapshot, companyId, editing, onClose }: {
   snapshot: Snapshot;
   companyId: string;
@@ -17,30 +26,37 @@ export function BuildingForm({ snapshot, companyId, editing, onClose }: {
   onClose: () => void;
 }) {
   const [f, setF] = useState(() => ({
-    code: editing?.code ?? '', name: editing?.name ?? '', city: editing?.city ?? '', region: editing?.region ?? '',
-    microMarket: editing?.microMarket ?? '', address: editing?.address ?? '', handoverRent: str(editing?.handoverRent),
-    currentRent: str(editing?.currentRent), lockinEnd: editing?.lockinEnd ?? '', lockinStatus: editing?.lockinStatus ?? '',
-    totalArea: str(editing?.totalArea), totalSeats: str(editing?.totalSeats), avgPrice: str(editing?.avgPrice),
-    targetPrice: str(editing?.targetPrice), currentRevenue: str(editing?.currentRevenue), parkingSlots: str(editing?.parkingSlots),
-    parkingCost: str(editing?.parkingCost), parkingRevenue: str(editing?.parkingRevenue),
+    code: editing?.code ?? '', name: editing?.name ?? '', city: editing?.city ?? '',
+    microMarket: editing?.microMarket ?? '', address: editing?.address ?? '',
+    totalArea: str(editing?.totalArea), targetPrice: str(editing?.targetPrice),
+    parkingSlots: str(editing?.parkingSlots), parkingCost: str(editing?.parkingCost), parkingRevenue: str(editing?.parkingRevenue),
   }));
-  const form = useSaveForm('bld', onClose, ['code','name','city','region','microMarket','address','handoverRent','currentRent','lockinEnd','lockinStatus','totalArea','totalSeats','avgPrice','targetPrice','currentRevenue','parkingSlots','parkingCost','parkingRevenue']);
+  const form = useSaveForm('bld', onClose, ['code','name','city','microMarket','address','totalArea','targetPrice','parkingSlots','parkingCost','parkingRevenue']);
   const set = <K extends keyof typeof f>(k: K) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+
+  const today = todayInKolkata();
+  const lock = editing ? buildingLockin(snapshot, editing, today) : null;
+  const lease = lock?.lease ?? null;
+  const inForce = editing ? rentInForce(snapshot, editing, today) : { leases: [], rent: null };
+  const many = inForce.leases.length > 1;
+  const billable = editing ? buildingStats(snapshot, editing, today).rent : 0;
+  const price = num(f.targetPrice);
+  const target = billable && price != null && Number.isFinite(billable * price) ? billable * price : null;
 
   function submit() {
     const input: Partial<Building> = {
-      code: f.code.trim().toUpperCase(), name: f.name.trim(), city: f.city.trim(), region: text(f.region), microMarket: text(f.microMarket),
-      address: text(f.address), handoverRent: num(f.handoverRent), currentRent: num(f.currentRent), lockinEnd: f.lockinEnd || null,
-      lockinStatus: f.lockinStatus || null, totalArea: num(f.totalArea), totalSeats: num(f.totalSeats), avgPrice: num(f.avgPrice),
-      targetPrice: num(f.targetPrice), currentRevenue: num(f.currentRevenue), parkingSlots: num(f.parkingSlots),
-      parkingCost: num(f.parkingCost), parkingRevenue: num(f.parkingRevenue),
+      code: f.code.trim().toUpperCase(), name: f.name.trim(), city: f.city.trim(), microMarket: text(f.microMarket),
+      address: text(f.address), totalArea: num(f.totalArea), targetPrice: price,
+      parkingSlots: num(f.parkingSlots), parkingCost: num(f.parkingCost), parkingRevenue: num(f.parkingRevenue),
     };
-    const row = {
-      code: input.code, name: input.name, city: input.city, region: input.region, micro_market: input.microMarket,
-      address: input.address, handover_rent: input.handoverRent, current_rent: input.currentRent, lockin_end: input.lockinEnd,
-      lockin_status: input.lockinStatus, total_area: input.totalArea, total_seats: input.totalSeats, avg_price: input.avgPrice,
-      target_price: input.targetPrice, current_revenue: input.currentRevenue, parking_slots: input.parkingSlots,
-      parking_cost: input.parkingCost, parking_revenue: input.parkingRevenue,
+    const row: Record<string, unknown> = {
+      code: input.code, name: input.name, city: input.city, micro_market: input.microMarket, address: input.address,
+      total_area: input.totalArea, target_price: input.targetPrice,
+      parking_slots: input.parkingSlots, parking_cost: input.parkingCost, parking_revenue: input.parkingRevenue,
+      // Retired building-level copies (rent, seats, lock-in, average price, revenue): cleared on
+      // save so a stale value can never resurface. The lease and floors are the only sources.
+      handover_rent: null, current_rent: null, total_seats: null, lockin_end: null, lockin_status: null,
+      avg_price: null, current_revenue: null,
     };
     void form.submit(validateBuilding(snapshot, input, editing?.id ?? null), () => {
       const db = createBrowserClient();
@@ -49,6 +65,8 @@ export function BuildingForm({ snapshot, companyId, editing, onClose }: {
         : insertRow(db, 'op_buildings', { ...row, company_id: companyId });
     });
   }
+
+  const fromLease = lease ? `From the landlord lease (${lease.landlord}) — edit on the Landlord lease tab` : editing ? 'Add the landlord lease on the Landlord lease tab' : 'Add the landlord lease after saving';
 
   return (
     <ModalForm
@@ -59,27 +77,38 @@ export function BuildingForm({ snapshot, companyId, editing, onClose }: {
         <Field form={form} k="code" label="Code" value={f.code} onChange={set('code')} />
         <Field form={form} k="name" label="Name" value={f.name} onChange={set('name')} />
         <Field form={form} k="city" label="City" value={f.city} onChange={set('city')} />
-        <Field form={form} k="region" label="Region" value={f.region} onChange={set('region')} />
         <Field form={form} k="microMarket" label="Micro-market" value={f.microMarket} onChange={set('microMarket')} />
         <Field form={form} k="address" label="Address" value={f.address} onChange={set('address')} />
-        <Field form={form} k="handoverRent" label="Rent at handover (₹ per month)" type="number" value={f.handoverRent} onChange={set('handoverRent')} />
-        <Field form={form} k="currentRent" label="Current rent (₹ per month)" type="number" value={f.currentRent} onChange={set('currentRent')} />
-        <Field form={form} k="lockinEnd" label="Lock-in ends" type="date" value={f.lockinEnd} onChange={set('lockinEnd')} />
-        <Field form={form} k="lockinStatus" label="Lock-in status" type="select" value={f.lockinStatus} onChange={set('lockinStatus')}>
-          <option value="">Not set</option>
-          <option value="In lock-in">In lock-in</option>
-          <option value="Out of lock-in">Out of lock-in</option>
-        </Field>
-        <Field form={form} k="totalArea" label="Leasable area (sq ft)" type="number" value={f.totalArea} onChange={set('totalArea')} />
-        <Field form={form} k="totalSeats" label="Total seats" type="number" int value={f.totalSeats} onChange={set('totalSeats')} />
-        <Field form={form} k="avgPrice" label="Average price per seat (₹)" type="number" value={f.avgPrice} onChange={set('avgPrice')} />
-        <Field form={form} k="targetPrice" label="Target price per seat (₹)" type="number" value={f.targetPrice} onChange={set('targetPrice')} />
-        <Field form={form} k="currentRevenue" label="Current revenue (₹ per month)" type="number" value={f.currentRevenue} onChange={set('currentRevenue')} />
+        <Field form={form} k="totalArea" label="Leased area (sq ft)" type="number" value={f.totalArea} onChange={set('totalArea')} />
+        {many
+          ? <Computed label="Rent (₹ per month)" value={inForce.rent != null ? inr(inForce.rent) ?? String(inForce.rent) : 'Not set'}
+              hint={`Total of ${inForce.leases.length} landlord leases in force (${inForce.leases.map((l) => l.landlord).join(', ')}) — edit on the Landlord lease tab`} />
+          : <Computed label="Rent (₹ per month)" value={lease?.rent != null ? inr(lease.rent) ?? String(lease.rent) : 'Not set'}
+              hint={lease?.rent != null && lease.escalationPct ? `${fromLease} · escalates ${lease.escalationPct}% a year` : fromLease} />}
+        <Computed label="Lock-in ends" value={lock?.end ? fdate(lock.end) ?? lock.end : 'Not set'}
+          hint={lock?.end && lease ? `Lease start ${fdate(lease.startDate)} + ${lease.lockinMonths} months` : fromLease} />
+        <Computed label="Lock-in status" value={lock?.status ?? 'Not set'} hint={lock?.status ? `As of today (${fdate(today)})` : 'Shown once the lease has a lock-in period'} />
+        <Computed label="Total billable seats" value={billable ? count(billable) ?? String(billable) : 'Not set'}
+          hint={editing ? 'Sum of the floors — edit on the Floors tab' : 'Add floors after saving'} />
+        <Field form={form} k="targetPrice" label="Target price per seat (₹ per month)" type="number" value={f.targetPrice} onChange={set('targetPrice')} />
+        <Computed label="Target revenue (₹ per month)" value={target != null ? inr(target) ?? String(target) : 'Not set'}
+          hint={target != null ? 'Calculated: billable seats on the floors × target price per seat' : 'Needs floors with billable seats and a target price'} />
         <Field form={form} k="parkingSlots" label="Parking slots" type="number" int value={f.parkingSlots} onChange={set('parkingSlots')} />
-        <Field form={form} k="parkingCost" label="Parking cost to landlord (₹)" type="number" value={f.parkingCost} onChange={set('parkingCost')} />
-        <Field form={form} k="parkingRevenue" label="Parking revenue (₹)" type="number" value={f.parkingRevenue} onChange={set('parkingRevenue')} />
+        <Field form={form} k="parkingCost" label="Parking cost to landlord (₹ per month)" type="number" value={f.parkingCost} onChange={set('parkingCost')} />
+        <Field form={form} k="parkingRevenue" label="Parking revenue from clients (₹ per month)" type="number" value={f.parkingRevenue} onChange={set('parkingRevenue')} />
       </div>
     </ModalForm>
+  );
+}
+
+/** A calculated, read-only value shown among the inputs. Not a form field: nothing here is saved as typed. */
+function Computed({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="op-field">
+      {label}
+      <output className="op-computed" aria-live="polite">{value}</output>
+      <span className="op-computed-hint">{hint}</span>
+    </div>
   );
 }
 

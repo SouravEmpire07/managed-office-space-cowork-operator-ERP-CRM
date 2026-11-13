@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { createBrowserClient } from '@/lib/supabase/client'
+import { calculateTotalPrice } from '@/lib/pricing'
 import type { Database, Enums } from '@/types/database'
 
 type PlotStatus = Enums<'plot_status'>
@@ -12,29 +13,6 @@ interface Charge {
   label: string
   charge_type: 'percentage' | 'flat' | 'per_sqft'
   value: string
-}
-
-function calculateTotalPrice(costPerSqft: string, areaSqft: string, charges: Charge[]): number | null {
-  const cost = parseFloat(costPerSqft)
-  const area = parseFloat(areaSqft)
-  if (isNaN(cost) || isNaN(area) || cost < 0 || area < 0) return null
-
-  let total = cost * area
-
-  charges.forEach((charge) => {
-    const chargeValue = parseFloat(charge.value)
-    if (isNaN(chargeValue) || chargeValue < 0) return
-
-    if (charge.charge_type === 'percentage') {
-      total += (chargeValue / 100) * (cost * area)
-    } else if (charge.charge_type === 'flat') {
-      total += chargeValue
-    } else if (charge.charge_type === 'per_sqft') {
-      total += chargeValue * area
-    }
-  })
-
-  return total
 }
 
 interface Props {

@@ -1,4 +1,4 @@
-import { addMonths, fdate } from './dates';
+import { fdate } from './dates';
 import { inr } from './format';
 import type { Building } from './types';
 
@@ -10,8 +10,8 @@ import type { Building } from './types';
 
 /** A building field a scan can fill. */
 export type ScanField = keyof Pick<Building,
-  | 'name' | 'code' | 'address' | 'city' | 'microMarket' | 'handoverRent' | 'currentRent' | 'lockinEnd'
-  | 'totalArea' | 'totalSeats' | 'avgPrice' | 'targetPrice' | 'currentRevenue' | 'parkingSlots' | 'parkingCost' | 'parkingRevenue'>;
+  | 'name' | 'code' | 'address' | 'city' | 'microMarket'
+  | 'totalArea' | 'targetPrice' | 'parkingSlots' | 'parkingCost' | 'parkingRevenue'>;
 
 /** `field` null = information only (e.g. a lock-in period with no start date to count from). */
 export type ScanFinding = { field: ScanField | null; label: string; value: string | number; snippet: string };
@@ -69,6 +69,19 @@ export function scanText(text: string): ScanFinding[] {
     }
     return null;
   }
+  /** Like `find`, but OFFERED as information only (field null): shown to the owner, never written to the building. */
+  function note<V extends string | number>(label: string, patterns: string[], read: (m: RegExpExecArray) => V | null): V | null {
+    for (const r of patterns) {
+      const m = new RegExp(r, 'i').exec(T);
+      if (!m) continue;
+      const v = read(m);
+      if (v != null && v !== '') {
+        out.push({ field: null, label, value: v, snippet: snip(m.index, m[0].length) });
+        return v;
+      }
+    }
+    return null;
+  }
   const money = (m: RegExpExecArray) => amount(m[1], m[2]);
   const int = (m: RegExpExecArray) => { const v = parseInt(m[1].replace(/,/g, ''), 10); return Number.isNaN(v) ? null : v; };
   const str = (m: RegExpExecArray) => m[1].trim().replace(/[.;,]+$/, '');
@@ -87,25 +100,23 @@ export function scanText(text: string): ScanFinding[] {
     if (mm) out.push({ field: 'microMarket', label: 'Micro-market', value: mm, snippet: snip(T.search(word(mm)), mm.length) });
   }
 
-  find('handoverRent', 'Rent at handover', [`(?:rent\\s+(?:at|during|upon|on)\\s+hand\\s*-?\\s*over|hand\\s*-?\\s*over\\s+rent|initial\\s+(?:monthly\\s+)?rent|rent\\s+at\\s+commencement|commencement\\s+rent)[^\\d₹]{0,40}${MONEY_RE}`], money);
-  find('currentRent', 'Current rent', [`(?:current|ongoing|present|revised)\\s+(?:monthly\\s+)?rent[^\\d₹]{0,60}${MONEY_RE}`, `monthly rent\\s+(?:of|is|:)?[^\\d₹]{0,15}${MONEY_RE}`], money);
+  note('Rent at lease start — add on the Landlord lease tab', [`(?:rent\\s+(?:at|during|upon|on)\\s+hand\\s*-?\\s*over|hand\\s*-?\\s*over\\s+rent|initial\\s+(?:monthly\\s+)?rent|rent\\s+at\\s+commencement|commencement\\s+rent)[^\\d₹]{0,40}${MONEY_RE}`], (m) => { const v = money(m); return v == null ? null : inr(v); });
+  note('Current rent — add on the Landlord lease tab', [`(?:current|ongoing|present|revised)\\s+(?:monthly\\s+)?rent[^\\d₹]{0,60}${MONEY_RE}`, `monthly rent\\s+(?:of|is|:)?[^\\d₹]{0,15}${MONEY_RE}`], (m) => { const v = money(m); return v == null ? null : inr(v); });
 
-  const start = find(null, 'Commencement date', [`(?:commencement|handover|hand-over|rent commencement|effective)\\s+date[^\\d\\w]{0,15}${DATE_RE}`], (m) => textDate(m[1]));
-  const lockDate = find('lockinEnd', 'Lock-in ends on', [`lock[\\s-]?in[^\\n]{0,60}?(?:until|till|up to|ends? on|expir\\w*\\s+on)\\s*${DATE_RE}`], (m) => textDate(m[1]));
-  if (!lockDate) {
-    const m = /lock[\s-]?in(?:\s+period)?[^\d\n]{0,30}(\d{1,3})\s*months/i.exec(T);
-    if (m) {
-      const months = Number(m[1]);
-      if (start) out.push({ field: 'lockinEnd', label: 'Lock-in ends on', value: addMonths(start, months), snippet: `${snip(m.index, m[0].length)} (${months} months from ${fdate(start)})` });
-      else out.push({ field: null, label: 'Lock-in period', value: `${months} months`, snippet: `${snip(m.index, m[0].length)} (add the commencement date to work out the end date)` });
-    }
+  // Lease terms belong to the LANDLORD LEASE (one source of truth), not the building, so they are
+  // offered as information pointing to the Landlord lease tab rather than as building fields.
+  note('Lease start date — add on the Landlord lease tab', [`(?:commencement|handover|hand-over|rent commencement|effective)\\s+date[^\\d\\w]{0,15}${DATE_RE}`], (m) => { const d = textDate(m[1]); return d ? fdate(d) : null; });
+  const m = /lock[\s-]?in(?:\s+period)?[^\d\n]{0,30}(\d{1,3})\s*months/i.exec(T);
+  if (m) {
+    const months = Number(m[1]);
+    out.push({ field: null, label: 'Lock-in period — add on the Landlord lease tab', value: `${months} months`, snippet: snip(m.index, m[0].length) });
+  } else {
+    note('Lock-in ends on — check against the Landlord lease', [`lock[\\s-]?in[^\\n]{0,60}?(?:until|till|up to|ends? on|expir\\w*\\s+on)\\s*${DATE_RE}`], (m2) => { const d = textDate(m2[1]); return d ? fdate(d) : null; });
   }
 
   find('totalArea', 'Total leasable area (sq ft)', ['(?:super\\s+built[\\s-]?up|chargeable|leasable|total|carpet)\\s+area[^\\d]{0,40}([\\d,]+(?:\\.\\d+)?)\\s*(?:sq\\.?\\s*ft|sft|sq\\.?\\s*feet|square\\s+feet)', '([\\d,]{4,})\\s*(?:sq\\.?\\s*ft|sft|square\\s+feet)'], (m) => Math.round(parseFloat(m[1].replace(/,/g, ''))));
-  find('totalSeats', 'Total seats', ['(?:total|capacity\\s+of|accommodate\\s+(?:a\\s+total\\s+of\\s+)?|seating\\s+capacity)[^\\d\\n]{0,25}([\\d,]+)\\s*(?:seats|workstations|work\\s*stations|desks)', '([\\d,]+)\\s*(?:seats|workstations|desks)'], int);
-  find('avgPrice', 'Average price per seat', [`(?:average|avg\\.?)\\s+(?:price|rate)(?:\\s+per\\s+(?:seat|workstation))?[^\\d₹]{0,25}${MONEY_RE}`], money);
+  note('Seats — enter billable seats per floor on the Floors tab', ['(?:total|capacity\\s+of|accommodate\\s+(?:a\\s+total\\s+of\\s+)?|seating\\s+capacity)[^\\d\\n]{0,25}([\\d,]+)\\s*(?:seats|workstations|work\\s*stations|desks)', '([\\d,]+)\\s*(?:seats|workstations|desks)'], int);
   find('targetPrice', 'Target price per seat', [`target\\s+(?:price|rate)(?:\\s+per\\s+(?:seat|workstation))?[^\\d₹]{0,25}${MONEY_RE}`], money);
-  find('currentRevenue', 'Current seat revenue', [`(?:current|monthly)\\s+(?:seat\\s+)?revenue[^\\d₹]{0,30}${MONEY_RE}`], money);
 
   const slots = find('parkingSlots', 'Car parking slots', ['(\\d{1,4})\\s*(?:car\\s+parking|car\\s+parks|parking\\s+slots|parking\\s+spaces|covered\\s+parking)', '(?:car\\s+parking|parking)\\s*(?:slots|spaces)?\\s*[:\\-]\\s*(\\d{1,4})'], int);
   const pc = /parking[^\n]{0,60}?(?:payable|paid)\s+to\s+(?:the\s+)?(?:lessor|landlord|owner)[^\d₹]{0,25}(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(lakhs?|lacs?)?([^\n]{0,30})/i.exec(T);

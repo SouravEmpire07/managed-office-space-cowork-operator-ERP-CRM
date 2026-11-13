@@ -100,6 +100,8 @@ export default function AdminLoginPage() {
       if (onWrongHost && ownSlug) {
         await ephemeral.auth.signOut()
         const target = adminHostForSlug(ownSlug, window.location.host)
+        // Cross-HOST navigation (different admin subdomain), so router.push can't do it.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign(`${window.location.protocol}//${target}/admin/login?relocated=1`)
         return // keep `loading` on while the browser navigates away
       }

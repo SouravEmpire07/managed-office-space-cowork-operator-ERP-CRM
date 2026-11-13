@@ -56,7 +56,15 @@ export function useSaveForm(prefix: string, onClose: () => void, fields: readonl
     }
   }
 
-  return { errors, formError, busy, attempt, submit, prefix };
+  /** Editing a field clears its own error: a fixed value must not keep showing as wrong. */
+  const clear = (k: string) => setErrors((e) => {
+    if (!(k in e)) return e;
+    const next = { ...e };
+    delete next[k];
+    return next;
+  });
+
+  return { errors, formError, busy, attempt, submit, prefix, clear };
 }
 
 type Form = ReturnType<typeof useSaveForm>;
@@ -75,7 +83,7 @@ export function Field({ form, k, label, value, onChange, type = 'text', int, lis
 }) {
   const err = form.errors[k];
   const common = {
-    className: 'op-input', value, onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+    className: 'op-input', value, onChange: (e: { target: { value: string } }) => { form.clear(k); onChange(e.target.value); },
     ...(err ? { 'aria-invalid': true as const, 'aria-describedby': `${form.prefix}-${k}-err` } : {}),
   };
   return (

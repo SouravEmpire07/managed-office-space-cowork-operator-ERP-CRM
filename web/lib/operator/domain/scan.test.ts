@@ -16,19 +16,15 @@ describe('document scan', () => {
     expect(amount('abc')).toBeNull();
   });
 
-  test('the sample lease summary yields every building field', () => {
-    const found = Object.fromEntries(scanText(SAMPLE_DOC_TEXT).map((f) => [f.field, f.value]));
-    expect(found).toMatchObject({
+  test('the sample lease summary fills the fields the BUILDING owns', () => {
+    const found = Object.fromEntries(scanText(SAMPLE_DOC_TEXT).filter((f) => f.field).map((f) => [f.field, f.value]));
+    expect(found).toEqual({
       name: 'Skyline Business Park',
       code: 'BLR05',
+      address: expect.any(String),
       city: 'Bengaluru',
       microMarket: 'Outer Ring Road (ORR)',
-      handoverRent: 1450000,
-      currentRent: 1522500,
-      lockinEnd: '2027-10-01',
       totalArea: 62500,
-      totalSeats: 640,
-      avgPrice: 8600,
       targetPrice: 9000,
       parkingSlots: 60,
       parkingCost: 90000,
@@ -36,9 +32,21 @@ describe('document scan', () => {
     });
   });
 
-  test('a lock-in period with no start date is information only', () => {
-    const out = scanText('Lock-in period: 24 months.');
-    expect(out).toEqual([expect.objectContaining({ field: null, label: 'Lock-in period', value: '24 months' })]);
+  test('rent, lease start, lock-in and seats are offered as information pointing to the right tab — never written to the building', () => {
+    const info = scanText(SAMPLE_DOC_TEXT).filter((f) => f.field === null);
+    const byLabel = Object.fromEntries(info.map((f) => [f.label, f.value]));
+    expect(byLabel).toMatchObject({
+      'Rent at lease start — add on the Landlord lease tab': '₹14,50,000',
+      'Current rent — add on the Landlord lease tab': '₹15,22,500',
+      'Lease start date — add on the Landlord lease tab': '01 Oct 2024',
+      'Lock-in period — add on the Landlord lease tab': '36 months',
+      'Seats — enter billable seats per floor on the Floors tab': 640,
+    });
+  });
+
+  test('a stated lock-in end with no period is information to check against the lease', () => {
+    const out = scanText('The lock-in runs until 31/03/2028.');
+    expect(out).toEqual([expect.objectContaining({ field: null, value: '31 Mar 2028' })]);
   });
 
   test('text with nothing recognisable returns nothing', () => {

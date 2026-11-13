@@ -42,7 +42,7 @@ export const capValid = (f: Floor): boolean => f.leasable && f.rentableSeats != 
 
 function invalidReason(f: Floor): string | null {
   if (!f.leasable) return 'Not leasable';
-  if (f.rentableSeats == null) return 'Rentable capacity not recorded';
+  if (f.rentableSeats == null) return 'Billable seats not recorded';
   if (f.rentableSeats <= 0) return 'Rentable capacity is zero';
   return null;
 }

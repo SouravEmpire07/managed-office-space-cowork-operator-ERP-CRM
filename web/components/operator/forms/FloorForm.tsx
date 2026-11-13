@@ -69,10 +69,10 @@ export function FloorForm({ snapshot, companyId, buildingId, asOf, editing, onCl
           <input type="checkbox" checked={f.leasable} onChange={(e) => setF((p) => ({ ...p, leasable: e.target.checked }))} />
           Leasable
         </label>
-        <Field form={form} k="total" label="Total seats" type="number" int value={f.totalSeats} onChange={set('totalSeats')} />
-        <Field form={form} k="rentable" label="Rental seats" type="number" int value={f.rentableSeats} onChange={set('rentableSeats')} />
-        <Field form={form} k="target" label="Target seats" type="number" int value={f.targetSeats} onChange={set('targetSeats')} />
-        <Field form={form} k="chargeable" label="Chargeable area (sq ft)" type="number" value={f.chargeableArea} onChange={set('chargeableArea')} />
+        <Field form={form} k="total" label="Total seats (capacity)" type="number" int value={f.totalSeats} onChange={set('totalSeats')} />
+        <Field form={form} k="rentable" label="Billable seats" type="number" int value={f.rentableSeats} onChange={set('rentableSeats')} />
+        <Field form={form} k="target" label="Target seats (budget)" type="number" int value={f.targetSeats} onChange={set('targetSeats')} />
+        <Field form={form} k="chargeable" label="Chargeable area (SBA, sq ft)" type="number" value={f.chargeableArea} onChange={set('chargeableArea')} />
         <Field form={form} k="carpet" label="Carpet area (sq ft)" type="number" value={f.carpetArea} onChange={set('carpetArea')} />
       </div>
     </ModalForm>

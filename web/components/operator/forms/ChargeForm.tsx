@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { floorCode } from '@/lib/operator/domain/codes';
+import { compareFloorCodes, floorCode } from '@/lib/operator/domain/codes';
 import { byId } from '@/lib/operator/domain/lookup';
 import type { ClientCharge, Floor, Snapshot } from '@/lib/operator/domain/types';
 import { validateCharge } from '@/lib/operator/domain/validate';
@@ -33,7 +33,7 @@ export function ChargeForm({ snapshot, companyId, agreementId, editing, onClose 
     return snapshot.floors
       .filter((x) => own.size === 0 || own.has(x.id) || x.id === editing?.floorId)
       .map((x) => ({ id: x.id, code: codeOf(snapshot, x) }))
-      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+      .sort((a, b) => compareFloorCodes(a.code, b.code));
   }, [snapshot, agreementId, editing?.floorId]);
 
   function submit() {
