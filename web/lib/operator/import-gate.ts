@@ -31,13 +31,17 @@ export const ALREADY_IMPORTED =
  * A row that matches an agreement ALREADY in the data (same client, stage, start date, and an
  * allocation of the same seats on the same floor). Re-importing a sheet after fixing its bad rows
  * is the normal flow, so the rows that went in the first time must be skipped, not doubled.
+ * The commit SUMS the seats of rows that share a client, floor and start date into one allocation
+ * (`op_commit_import`), so the comparison uses that same per-floor total, not the single row.
  */
-function duplicateOf(r: ImportRow, stage: Stage, s: Pick<Snapshot, 'agreements' | 'allocations'>): string | null {
+const groupKey = (p: ImportRow['parsed']) => `${p.clientId}|${p.floorId}|${p.startDate}`;
+
+function duplicateOf(r: ImportRow, stage: Stage, s: Pick<Snapshot, 'agreements' | 'allocations'>, seatsOnFloor: number): string | null {
   const p = r.parsed;
   if (!p.clientId || !p.floorId || typeof p.startDate !== 'string' || typeof p.workstations !== 'number') return null;
   const hit = s.agreements.some((a) =>
     a.clientId === p.clientId && a.stage === stage && a.startDate === p.startDate
-    && s.allocations.some((x) => x.agreementId === a.id && x.floorId === p.floorId && x.workstations === p.workstations));
+    && s.allocations.some((x) => x.agreementId === a.id && x.floorId === p.floorId && x.workstations === seatsOnFloor));
   return hit ? ALREADY_IMPORTED : null;
 }
 
@@ -46,9 +50,16 @@ export function splitImportable(
 ): { importable: ImportRow[]; blocked: BlockedRow[] } {
   const importable: ImportRow[] = [];
   const blocked: BlockedRow[] = [];
+  // Seats the sheet would put on each (client, floor, start) once the commit sums its rows.
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    if (row.status === 'error' || typeof row.parsed.workstations !== 'number') continue;
+    const k = groupKey(row.parsed);
+    totals.set(k, (totals.get(k) ?? 0) + row.parsed.workstations);
+  }
   for (const row of rows) {
     if (row.status === 'error') continue;
-    const reason = reasonOf(row, stage) ?? (s ? duplicateOf(row, stage, s) : null);
+    const reason = reasonOf(row, stage) ?? (s ? duplicateOf(row, stage, s, totals.get(groupKey(row.parsed)) ?? 0) : null);
     if (reason) blocked.push({ row, reason });
     else importable.push(row);
   }

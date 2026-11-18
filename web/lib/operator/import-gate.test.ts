@@ -64,6 +64,27 @@ describe('splitImportable', () => {
     expect(splitImportable(rowFor(1), 'agreement_signed', s).blocked.some((x) => x.reason === ALREADY_IMPORTED)).toBe(false);
   });
 
+  test('two sheet rows that the commit summed into one allocation are both blocked on re-import', () => {
+    const s = demoSnapshot();
+    // Find a signed allocation with an even seat count on a floor with headroom, then split it in two rows.
+    for (const al of s.allocations) {
+      const a = s.agreements.find((x) => x.id === al.agreementId && x.stage === 'agreement_signed');
+      if (!a || al.workstations % 2) continue;
+      const cl = s.clients.find((c) => c.id === a.clientId)!;
+      const fl = s.floors.find((f) => f.id === al.floorId)!;
+      const b = s.buildings.find((x) => x.id === fl.buildingId)!;
+      const [y, m, d] = a.startDate.split('-');
+      const half = { ...SAMPLE_ROWS[0], code: b.code, alias: cl.alias, name: cl.name, floor: fl.label, ws: al.workstations / 2, start: `${d}-${m}-${y}`, signed: `${d}-${m}-${y}`, end: '' };
+      const rows = validateImport([half, { ...half }], 'agreement_signed', s);
+      if (rows.some((r) => r.status === 'error')) continue;
+      const split = splitImportable(rows, 'agreement_signed', s);
+      expect(split.importable).toHaveLength(0);
+      expect(split.blocked.map((x) => x.reason)).toEqual([ALREADY_IMPORTED, ALREADY_IMPORTED]);
+      return;
+    }
+    throw new Error('no even allocation with headroom in the fixture');
+  });
+
   test('a clean row is importable', () => {
     const s = splitImportable(one({}), 'agreement_signed');
     expect(s.importable).toHaveLength(1);
