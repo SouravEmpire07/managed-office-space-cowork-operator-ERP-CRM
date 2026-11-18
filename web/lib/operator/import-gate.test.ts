@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { demoSnapshot } from './__fixtures__/demo';
 import { SAMPLE_ROWS, validateImport, type RawImportRow } from './domain/import';
-import { canCommitSource, splitImportable } from './import-gate';
+import { ALREADY_IMPORTED, canCommitSource, splitImportable } from './import-gate';
 
 const one = (over: RawImportRow, stage: 'agreement_signed' | 'loi' = 'agreement_signed') =>
   validateImport([{ ...SAMPLE_ROWS[0], ...over }], stage, demoSnapshot());
@@ -35,6 +35,33 @@ describe('splitImportable', () => {
   test('negative amounts and a broker percentage above 100 are blocked', () => {
     expect(splitImportable(one({ notice: -3 }), 'agreement_signed').blocked[0].reason).toBe('Notice Period cannot be negative.');
     expect(splitImportable(one({ brokerPct: 50000 }), 'agreement_signed').blocked[0].reason).toBe('Broker Percentage cannot be more than 100.');
+  });
+
+  test('a row that is already in the data (same client, stage, start, seats on the floor) is blocked, not doubled', () => {
+    const s = demoSnapshot();
+    const rowFor = (ws: number) => {
+      // The first signed allocation whose floor still has room for the same seats again, so the
+      // only thing wrong with the row is that it is already in the data.
+      for (const al of s.allocations) {
+        const a = s.agreements.find((x) => x.id === al.agreementId && x.stage === 'agreement_signed');
+        if (!a) continue;
+        const cl = s.clients.find((c) => c.id === a.clientId)!;
+        const fl = s.floors.find((f) => f.id === al.floorId)!;
+        const b = s.buildings.find((x) => x.id === fl.buildingId)!;
+        const [y, m, d] = a.startDate.split('-');
+        const raw = { ...SAMPLE_ROWS[0], code: b.code, alias: cl.alias, name: cl.name, floor: fl.label, ws: al.workstations + ws, start: `${d}-${m}-${y}`, signed: `${d}-${m}-${y}`, end: '' };
+        const rows = validateImport([raw], 'agreement_signed', s);
+        if (rows[0].status !== 'error') return rows;
+      }
+      throw new Error('no allocation with headroom in the fixture');
+    };
+    const same = rowFor(0);
+    const split = splitImportable(same, 'agreement_signed', s);
+    expect(split.importable).toHaveLength(0);
+    expect(split.blocked[0].reason).toBe(ALREADY_IMPORTED);
+    // Callers without the snapshot are unchanged; a different seat count is a new agreement.
+    expect(splitImportable(same, 'agreement_signed').importable).toHaveLength(1);
+    expect(splitImportable(rowFor(1), 'agreement_signed', s).blocked.some((x) => x.reason === ALREADY_IMPORTED)).toBe(false);
   });
 
   test('a clean row is importable', () => {

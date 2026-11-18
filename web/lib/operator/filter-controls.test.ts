@@ -24,6 +24,11 @@ describe('filterControlsFor — the bar shows only the filters a screen reads', 
     expect(show('/admin/workspace/reports', 'pipe')).toEqual(['asOf', 'stages']);
   });
 
+  test('an unknown ?tab behaves like the page: it falls back to the first tab', () => {
+    expect(show('/admin/workspace/finance', 'nonsense')).toEqual(show('/admin/workspace/finance', 'overview'));
+    expect(show('/admin/workspace/reports', 'nonsense')).toEqual(show('/admin/workspace/reports', 'fin'));
+  });
+
   test('overview, tracker and quality', () => {
     expect(show('/admin/workspace')).toEqual(['asOf', 'place']);
     expect(show('/admin/workspace/tracker')).toEqual(['asOf', 'place']);

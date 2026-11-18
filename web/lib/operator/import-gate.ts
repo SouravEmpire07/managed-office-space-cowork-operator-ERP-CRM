@@ -1,5 +1,5 @@
 import type { ImportRow } from './domain/import';
-import type { Stage } from './domain/types';
+import type { Snapshot, Stage } from './domain/types';
 
 /**
  * A second pass over the preview, for rows the demo's `validateImport` leaves as Ready or Warning
@@ -24,12 +24,31 @@ function reasonOf(r: ImportRow, stage: Stage): string | null {
   return null;
 }
 
-export function splitImportable(rows: ImportRow[], stage: Stage): { importable: ImportRow[]; blocked: BlockedRow[] } {
+export const ALREADY_IMPORTED =
+  'Already in your data: this client has an agreement at this stage with the same start date and the same seats on this floor. Importing it again would count the seats and revenue twice.';
+
+/**
+ * A row that matches an agreement ALREADY in the data (same client, stage, start date, and an
+ * allocation of the same seats on the same floor). Re-importing a sheet after fixing its bad rows
+ * is the normal flow, so the rows that went in the first time must be skipped, not doubled.
+ */
+function duplicateOf(r: ImportRow, stage: Stage, s: Pick<Snapshot, 'agreements' | 'allocations'>): string | null {
+  const p = r.parsed;
+  if (!p.clientId || !p.floorId || typeof p.startDate !== 'string' || typeof p.workstations !== 'number') return null;
+  const hit = s.agreements.some((a) =>
+    a.clientId === p.clientId && a.stage === stage && a.startDate === p.startDate
+    && s.allocations.some((x) => x.agreementId === a.id && x.floorId === p.floorId && x.workstations === p.workstations));
+  return hit ? ALREADY_IMPORTED : null;
+}
+
+export function splitImportable(
+  rows: ImportRow[], stage: Stage, s?: Pick<Snapshot, 'agreements' | 'allocations'>,
+): { importable: ImportRow[]; blocked: BlockedRow[] } {
   const importable: ImportRow[] = [];
   const blocked: BlockedRow[] = [];
   for (const row of rows) {
     if (row.status === 'error') continue;
-    const reason = reasonOf(row, stage);
+    const reason = reasonOf(row, stage) ?? (s ? duplicateOf(row, stage, s) : null);
     if (reason) blocked.push({ row, reason });
     else importable.push(row);
   }

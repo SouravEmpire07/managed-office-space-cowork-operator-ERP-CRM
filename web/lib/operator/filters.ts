@@ -76,6 +76,10 @@ export type FilterControls = { controls: ReadonlySet<FilterControl>; searchHint:
  * Excel import / settings / the requirements map read no filters at all. Keep this in step with
  * the services when a view starts or stops reading a filter. `place` = city + building.
  */
+// Mirrors FINANCE_TABS / REPORT_TABS in the services (kept here so filters.ts stays a leaf module).
+const FINANCE_TABS: readonly string[] = ['overview', 'pnl', 'unit', 'cash', 'forecast'];
+const REPORT_TABS: readonly string[] = ['fin', 'occ', 'pipe'];
+
 export function filterControlsFor(pathname: string, tab: string | null): FilterControls {
   const path = pathname.replace(/\/+$/, '');
   const root = path.indexOf('/admin/workspace');
@@ -90,10 +94,14 @@ export function filterControlsFor(pathname: string, tab: string | null): FilterC
     case 'clients': return id ? out(set('asOf', 'stages')) : out(set('asOf', 'place', 'stages', 'search'), 'Search clients, industries, managers');
     case 'agreements': return id ? out(set('asOf')) : out(set('asOf', 'place', 'stages', 'search'), 'Search clients, managers');
     case 'finance': {
-      const t = tab ?? 'overview';
+      // An unknown ?tab falls back to the first tab, exactly as the page does (tabOf).
+      const t = tab && FINANCE_TABS.includes(tab) ? tab : 'overview';
       return out(t === 'overview' || t === 'forecast' ? set('asOf', 'place', 'stages') : set('asOf', 'place'));
     }
-    case 'reports': return out((tab ?? 'fin') === 'pipe' ? set('asOf', 'stages') : set('asOf', 'place'));
+    case 'reports': {
+      const t = tab && REPORT_TABS.includes(tab) ? tab : 'fin';
+      return out(t === 'pipe' ? set('asOf', 'stages') : set('asOf', 'place'));
+    }
     case 'tracker': return out(set('asOf', 'place'));
     case 'quality': return out(set('asOf'));
     default: return out(set()); // import, settings, reqs

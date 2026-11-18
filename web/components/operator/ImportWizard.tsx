@@ -47,7 +47,7 @@ export default function ImportWizard({ snapshot, companyId }: { snapshot: Snapsh
 
   const rows = useMemo(() => (src ? validateImport(src.rows, stage, snapshot) : []), [src, stage, snapshot]);
   const count = (s: ImportRow['status']) => rows.filter((r) => r.status === s).length;
-  const { importable, blocked } = useMemo(() => splitImportable(rows, stage), [rows, stage]);
+  const { importable, blocked } = useMemo(() => splitImportable(rows, stage, snapshot), [rows, stage, snapshot]);
   const reasonOf = useMemo(() => new Map(blocked.map((b) => [b.row.excel, b.reason])), [blocked]);
   const shown = filter === 'all' ? rows : rows.filter((r) => r.status === filter);
 

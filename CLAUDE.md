@@ -319,6 +319,9 @@ Workspace (Operator Dashboard add-on, `/admin/workspace`)
   label follows the cycle and new agreements default to monthly — no cycle ⇒ revenue "not available".
   Every lock-in end (landlord AND client) goes through `lockinEndFrom` (month-end clamped); never `addMonths`.
   `filterLine` takes the screen's `filterControlsFor` set so exports never print filters the screen ignores.
+  Excel import: `splitImportable(rows, stage, snapshot)` blocks rows that match an agreement already in the data
+  (same client/stage/start + same seats on the floor) — re-importing a sheet after fixing its bad rows must never
+  double the rows that went in the first time. `validateImport` itself is golden-pinned; add such checks to the gate.
 - ONE SOURCE OF TRUTH per figure. Rent, lease start and lock-in live ONLY on the landlord lease
   (`headLease`/`buildingLockin` in domain/finance.ts: end = lease start + lock-in months via
   `addMonthsClamped`); billable seats ONLY on the floors (`buildingStats().rent`); target revenue =
