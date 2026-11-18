@@ -18,20 +18,17 @@ export const routes = {
   reqs: () => `${WORKSPACE_ROOT}/reqs`,
 } as const;
 
-/**
- * The company-admin sidebar's entries while inside Workspace (the demo's information
- * architecture). `note` is the requirement reference shown under the label.
- */
-export const WORKSPACE_NAV: { href: string; label: string; group?: string; note?: string }[] = [
-  { href: routes.overview(), label: 'Overview', note: 'REQ 01 · 06 · 07' },
-  { href: routes.buildings(), label: 'Buildings and floors', note: 'REQ 01 · 02' },
-  { href: routes.clients(), label: 'Clients', note: 'REQ 03' },
-  { href: routes.agreements(), label: 'Agreements', note: 'REQ 04 · 05 · 06' },
-  { href: routes.finance(), label: 'Finance', note: 'REQ 09 · 10' },
-  { href: routes.reports(), label: 'Reports and exports', note: 'REQ 09 · 10' },
-  { href: routes.tracker(), label: 'Lease tracker', group: 'Tools', note: 'Extra' },
-  { href: routes.import(), label: 'Excel import', note: 'REQ 08' },
-  { href: routes.quality(), label: 'Data quality', note: 'REQ 07' },
-  { href: routes.settings(), label: 'Storage and safety', group: 'System', note: 'REQ 11 · 12' },
+/** The company-admin sidebar's entries while inside Workspace. */
+export const WORKSPACE_NAV: { href: string; label: string; group?: string }[] = [
+  { href: routes.overview(), label: 'Overview' },
+  { href: routes.buildings(), label: 'Buildings and floors' },
+  { href: routes.clients(), label: 'Clients' },
+  { href: routes.agreements(), label: 'Agreements' },
+  { href: routes.finance(), label: 'Finance' },
+  { href: routes.reports(), label: 'Reports and exports' },
+  { href: routes.tracker(), label: 'Lease tracker', group: 'Tools' },
+  { href: routes.import(), label: 'Excel import' },
+  { href: routes.quality(), label: 'Data quality' },
+  { href: routes.settings(), label: 'Storage and safety', group: 'System' },
   { href: routes.reqs(), label: 'Requirements map' },
 ];

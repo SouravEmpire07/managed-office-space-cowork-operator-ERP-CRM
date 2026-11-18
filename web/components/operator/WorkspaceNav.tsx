@@ -75,10 +75,7 @@ export default function WorkspaceNav({ companyName, email, roleLabel, initialCol
             className="ca-nav-item"
           >
             {shut && (item.href === routes.overview() ? <DeskIcon /> : <DotIcon />)}
-            <span className={shut ? 'sr-only' : undefined}>
-              {item.label}
-              {item.note && !shut && <span className="ca-nav-req">{item.note}</span>}
-            </span>
+            <span className={shut ? 'sr-only' : undefined}>{item.label}</span>
           </Link>
         </div>
       ))}
