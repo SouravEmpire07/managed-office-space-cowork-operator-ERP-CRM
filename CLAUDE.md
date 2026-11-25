@@ -313,6 +313,9 @@ Workspace (Operator Dashboard add-on, `/admin/workspace`)
   are applied to a database, the link stays hidden and `/admin/workspace` is a 404.
 - Money and occupancy maths are pinned by `lib/operator/__golden__` (`pnpm test`). Do not change
   a calculation without the golden file changing on purpose.
+- The Workspace scroller is an inner div and the filter bar is sticky inside it: on navigation Next scrolls the new
+  page's first node to the scroller top, i.e. UNDER the bar. `.op-page { scroll-margin-top }` (any value taller than
+  the bar) keeps headings visible, and `Tabs` uses `scroll={false}` so a tab click below the fold does not jump. Keep both.
 - The filter bar shows ONLY the controls a screen's view reads (`filterControlsFor` in lib/operator/filters.ts,
   keyed by path + ?tab). When a service starts/stops reading a filter, update it and filter-controls.test.ts.
 - Agreement `price_per_ws` is per BILLING PERIOD (monthlyValue divides a quarterly price by 3); the form

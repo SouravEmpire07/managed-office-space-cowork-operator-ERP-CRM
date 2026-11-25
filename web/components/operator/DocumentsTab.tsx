@@ -70,8 +70,10 @@ export default function DocumentsTab({ docs, companyId, building, canEdit }: {
 
   async function upload(file: File) {
     setError(null);
-    if (!DOCS_MIME.test(file.type)) { setError('Only PDF, PNG, JPEG and WebP files can be added.'); return; }
-    if (file.size > DOCS_MAX_BYTES) { setError(`That file is over ${MAX_MB} MB.`); return; }
+    // A refused file must clear the input as well, or choosing the same file again fires no change event.
+    const refuse = (message: string) => { setError(message); if (input.current) input.current.value = ''; };
+    if (!DOCS_MIME.test(file.type)) { refuse('Only PDF, PNG, JPEG and WebP files can be added.'); return; }
+    if (file.size > DOCS_MAX_BYTES) { refuse(`That file is over ${MAX_MB} MB.`); return; }
     setBusy('upload');
     try {
       const db = createBrowserClient();

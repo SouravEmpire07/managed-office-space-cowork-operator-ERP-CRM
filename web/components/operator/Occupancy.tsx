@@ -57,10 +57,13 @@ export function FloorStack({ floors, slabAction }: {
   floors: { floor: Floor; code: string; stats: FloorStats }[];
   slabAction?: (floor: Floor, slab: ReactNode) => ReactNode;
 }) {
+  // No floors: say so, without the roof and ground lines of an elevation that has nothing in it.
+  if (floors.length === 0) {
+    return <div className="op-elev"><p className="op-muted m-0">No floors yet. Add the first floor.</p></div>;
+  }
   return (
     <div className="op-elev">
       <div className="op-roof" />
-      {floors.length === 0 && <p className="op-muted">No floors yet. Add the first floor.</p>}
       {floors.map(({ floor, code, stats }) => {
         const slab = (
           <div

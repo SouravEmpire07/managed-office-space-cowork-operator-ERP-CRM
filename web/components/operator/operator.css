@@ -110,7 +110,10 @@
 @media (prefers-reduced-motion: reduce) { .ca-shell .op-root .ca-btn::before { transition: none; } }
 
 /* ── page ─────────────────────────────────────────────────────────────────── */
-.op-page { padding: 22px 24px 60px; max-width: 1280px; }
+/* scroll-margin: on navigation Next scrolls the new page's first node to the top of the
+   scroller, which is UNDER the sticky filter bar. Any margin taller than the bar lands
+   the scroller at 0 instead, so the page heading and back link stay visible. */
+.op-page { padding: 22px 24px 60px; max-width: 1280px; scroll-margin-top: 240px; }
 @media (max-width: 767px) { .op-page { padding: 18px 16px 40px; } }
 
 .op-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
