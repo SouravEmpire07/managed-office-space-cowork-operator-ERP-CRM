@@ -69,3 +69,11 @@ export function splitImportable(
 /** The sample sheet exists to show the preview; its rows use realistic codes and must never be committed. */
 export const SAMPLE_NOTE = 'The sample sheet is for preview only and cannot be imported.';
 export const canCommitSource = (src: { sample?: boolean } | null): boolean => !!src && !src.sample;
+
+/**
+ * The note for a file whose bytes were imported before. It may only offer to continue while the
+ * Import button has rows to send; with none left the button is disabled, and saying "you can
+ * still continue" beside it contradicts the screen.
+ */
+export const seenNote = (day: string, importable: number): string =>
+  `Already imported on ${day}. ${importable > 0 ? 'You can still continue.' : 'Nothing in it is left to import.'}`;

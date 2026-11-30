@@ -99,8 +99,13 @@ export function Field({ form, k, label, value, onChange, type = 'text', int, lis
 /**
  * Delete with a confirm. Filters by id AND company, treats a 0-row delete as an error,
  * and (when `afterHref` is given) navigates there keeping the current filters.
+ *
+ * A refused delete ("still has floors") describes the data at the moment of the attempt. A button
+ * in a page header stays mounted while the blocker is removed elsewhere on the page, so pass the
+ * page's `data` (the snapshot): the message shows only against the data it was raised on and goes
+ * when a fresh one arrives. A button inside a modal unmounts with it and needs nothing.
  */
-export function DeleteButton({ table, id, companyId, confirmText, afterHref, label = 'Delete', onDeleted }: {
+export function DeleteButton({ table, id, companyId, confirmText, afterHref, label = 'Delete', onDeleted, data }: {
   table: OpTable;
   id: string;
   companyId: string;
@@ -109,11 +114,15 @@ export function DeleteButton({ table, id, companyId, confirmText, afterHref, lab
   label?: string;
   /** Called after a successful delete (a modal closes itself). */
   onDeleted?: () => void;
+  /** The page data a refusal is raised against; a fresh value drops the message. */
+  data?: unknown;
 }) {
   const router = useRouter();
   const search = useSearchParams().toString();
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ text: string; on: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
+  const error = refused && refused.on === data ? refused.text : null;
+  const setError = (text: string | null) => setRefused(text == null ? null : { text, on: data });
 
   async function remove() {
     if (!window.confirm(confirmText)) return;

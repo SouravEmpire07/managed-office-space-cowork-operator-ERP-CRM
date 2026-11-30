@@ -289,7 +289,7 @@ export function AgreementActions({ snapshot, companyId, editing, allocations, cl
       </button>
       {editing && (
         <DeleteButton
-          table="op_agreements" id={editing.id} companyId={companyId} afterHref={routes.agreements()}
+          table="op_agreements" id={editing.id} companyId={companyId} afterHref={routes.agreements()} data={snapshot}
           confirmText="Delete this agreement? Its seat allocations and charges are deleted with it."
         />
       )}

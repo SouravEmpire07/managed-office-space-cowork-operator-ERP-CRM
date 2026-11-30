@@ -55,7 +55,7 @@ export function ClientActions({ snapshot, companyId, editing }: { snapshot: Snap
       </button>
       {editing && (
         <DeleteButton
-          table="op_clients" id={editing.id} companyId={companyId} afterHref={routes.clients()}
+          table="op_clients" id={editing.id} companyId={companyId} afterHref={routes.clients()} data={snapshot}
           confirmText="Delete this client? A client with agreements cannot be deleted."
         />
       )}

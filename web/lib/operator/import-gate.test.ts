@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { demoSnapshot } from './__fixtures__/demo';
 import { SAMPLE_ROWS, validateImport, type RawImportRow } from './domain/import';
-import { ALREADY_IMPORTED, canCommitSource, splitImportable } from './import-gate';
+import { ALREADY_IMPORTED, canCommitSource, seenNote, splitImportable } from './import-gate';
 
 const one = (over: RawImportRow, stage: 'agreement_signed' | 'loi' = 'agreement_signed') =>
   validateImport([{ ...SAMPLE_ROWS[0], ...over }], stage, demoSnapshot());
@@ -98,5 +98,17 @@ describe('canCommitSource', () => {
     expect(canCommitSource(null)).toBe(false);
     expect(canCommitSource({})).toBe(true);
     expect(canCommitSource({ sample: false })).toBe(true);
+  });
+});
+
+describe('seenNote', () => {
+  test('a file seen before that still has rows to import may continue', () => {
+    expect(seenNote('25 Nov 2026', 3)).toBe('Already imported on 25 Nov 2026. You can still continue.');
+  });
+
+  test('with nothing left to import it does not offer to continue', () => {
+    const note = seenNote('25 Nov 2026', 0);
+    expect(note).toBe('Already imported on 25 Nov 2026. Nothing in it is left to import.');
+    expect(note).not.toContain('continue');
   });
 });

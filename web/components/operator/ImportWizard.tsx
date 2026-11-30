@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { SAMPLE_ROWS, validateImport, type ImportRow, type RawImportRow } from '@/lib/operator/domain/import';
 import { STAGES, STAGE_LABEL } from '@/lib/operator/domain/stages';
 import type { Snapshot, Stage } from '@/lib/operator/domain/types';
-import { canCommitSource, SAMPLE_NOTE, splitImportable } from '@/lib/operator/import-gate';
+import { canCommitSource, SAMPLE_NOTE, seenNote, splitImportable } from '@/lib/operator/import-gate';
 import { readSheet, sha256Hex, templateBlob } from '@/lib/operator/import-file';
 import { commitImport, lastImportOf, logEvent, type ImportResult } from '@/lib/operator/repo/rpc';
 import { createBrowserClient } from '@/lib/operator/supabase/client';
@@ -216,7 +216,7 @@ export default function ImportWizard({ snapshot, companyId }: { snapshot: Snapsh
           { key: 'error', label: 'Blocking errors', kind: 'num', value: count('error'), tone: 'risk', sub: 'will be skipped' },
         ]} />
       </div>
-      {seen && <p className="op-note" role="status">Already imported on {day(seen)}. You can still continue.</p>}
+      {seen && <p className="op-note" role="status">{seenNote(day(seen), importable.length)}</p>}
       {blocked.length > 0 && <p className="op-note">{plural(blocked.length, 'row')} marked &quot;Will not be imported&quot; {blocked.length === 1 ? 'is' : 'are'} left out as well.</p>}
       <div className="op-tabs" role="group" aria-label="Show rows">
         {FILTERS.map((f) => (

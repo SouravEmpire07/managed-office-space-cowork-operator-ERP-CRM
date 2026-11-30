@@ -122,7 +122,7 @@ export function BuildingActions({ snapshot, companyId, editing }: { snapshot: Sn
       </button>
       {editing && (
         <DeleteButton
-          table="op_buildings" id={editing.id} companyId={companyId} afterHref={routes.buildings()}
+          table="op_buildings" id={editing.id} companyId={companyId} afterHref={routes.buildings()} data={snapshot}
           confirmText="Delete this building? A building that still has floors, a landlord lease, operating costs or documents cannot be deleted."
         />
       )}
