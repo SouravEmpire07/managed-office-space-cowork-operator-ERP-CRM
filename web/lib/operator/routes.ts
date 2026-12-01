@@ -15,7 +15,6 @@ export const routes = {
   import: () => `${WORKSPACE_ROOT}/import`,
   quality: () => `${WORKSPACE_ROOT}/quality`,
   settings: () => `${WORKSPACE_ROOT}/settings`,
-  reqs: () => `${WORKSPACE_ROOT}/reqs`,
 } as const;
 
 /** The company-admin sidebar's entries while inside Workspace. */
@@ -30,5 +29,4 @@ export const WORKSPACE_NAV: { href: string; label: string; group?: string }[] = 
   { href: routes.import(), label: 'Excel import' },
   { href: routes.quality(), label: 'Data quality' },
   { href: routes.settings(), label: 'Storage and safety', group: 'System' },
-  { href: routes.reqs(), label: 'Requirements map' },
 ];

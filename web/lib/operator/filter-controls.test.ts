@@ -36,7 +36,7 @@ describe('filterControlsFor — the bar shows only the filters a screen reads', 
   });
 
   test('screens that read no filters show none', () => {
-    for (const p of ['import', 'settings', 'reqs']) expect(show(`/admin/workspace/${p}`)).toEqual([]);
+    for (const p of ['import', 'settings']) expect(show(`/admin/workspace/${p}`)).toEqual([]);
   });
 
   test('search hint follows what the screen searches', () => {

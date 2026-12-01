@@ -104,6 +104,6 @@ export function filterControlsFor(pathname: string, tab: string | null): FilterC
     }
     case 'tracker': return out(set('asOf', 'place'));
     case 'quality': return out(set('asOf'));
-    default: return out(set()); // import, settings, reqs
+    default: return out(set()); // import, settings
   }
 }
