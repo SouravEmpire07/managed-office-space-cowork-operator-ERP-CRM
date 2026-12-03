@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { exportFileName, toPdf, toXlsx } from '@/lib/operator/export';
 import { logEvent } from '@/lib/operator/repo/rpc';
@@ -41,6 +42,16 @@ function download(blob: Blob, name: string) {
 export default function DataTable({ table, filterLine, asOf, companyId, heading, empty = 'Nothing matches the current filters.', note, extra, onRow }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  /** A row with a page opens it from anywhere on the row, not only from its first cell. */
+  function openRow(e: React.MouseEvent, href: string) {
+    // Links and controls inside the row keep their own click; selecting text is not a click.
+    if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label')) return;
+    if (window.getSelection()?.toString()) return;
+    if (e.metaKey || e.ctrlKey) window.open(href, '_blank', 'noopener');
+    else router.push(href);
+  }
 
   async function exportAs(format: 'pdf' | 'xlsx') {
     setBusy(true);
@@ -84,6 +95,9 @@ export default function DataTable({ table, filterLine, asOf, companyId, heading,
                   className: 'op-click', tabIndex: 0, title: 'Click to edit',
                   onClick: () => onRow(r.id as string),
                   onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') onRow(r.id as string); },
+                } : r.href ? {
+                  // Keyboard users reach the same page through the first cell's link.
+                  className: 'op-click', onClick: (e: React.MouseEvent) => openRow(e, r.href as string),
                 } : {})}
               >
                 {r.cells.map((c, ci) => {
@@ -92,7 +106,7 @@ export default function DataTable({ table, filterLine, asOf, companyId, heading,
                   const href = c.href ?? (ci === 0 ? r.href : undefined);
                   return (
                     <td key={ci} className={table.headers[ci]?.numeric ? 'op-num' : undefined}>
-                      {href && t != null ? <Link href={href}>{content}</Link> : content}
+                      {href && t != null ? <Link href={href} className="op-row-link">{content}</Link> : content}
                     </td>
                   );
                 })}
