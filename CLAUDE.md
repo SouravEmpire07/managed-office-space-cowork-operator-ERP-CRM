@@ -306,6 +306,9 @@ Workspace (Operator Dashboard add-on, `/admin/workspace`)
   `workspaceEnabled()` in the admin layout.
 - It reads the `public` schema (`op_*` tables), NOT `archive`. Use the clients in
   `lib/operator/supabase/*`; never point `lib/supabase/*` (pinned to `archive`) at op_* tables.
+  Both export `createBrowserClient`/`createServerClient`, so ESLint (`import/no-restricted-paths` in
+  eslint.config.mjs) blocks the wrong one in each direction, relative paths included. Keep the
+  `WORKSPACE` glob list there in step with the Workspace folders.
 - Access is decided by `public.members` (same auth user id as `archive.admins`) and
   `public.company_subscriptions.operator_enabled`; row-level security does the enforcing. A login
   with no active `members` row gets a 404 and no sidebar link.
