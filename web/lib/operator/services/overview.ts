@@ -1,12 +1,12 @@
 import { attribution } from '../domain/attribution';
 import { type BuildingStats, buildingStats } from '../domain/capacity';
-import { events, type TrackerEvent } from '../domain/events';
 import { buildingFinance } from '../domain/finance';
 import { lakh, NOT_AVAILABLE, pct as pctf } from '../domain/format';
 import { dataIssues } from '../domain/quality';
 import type { Building, Snapshot } from '../domain/types';
 import { type Filters, filteredBuildings } from '../filters';
 import { type Stat, stat, type Table } from './table';
+import { type LinkedEvent, trackerEvents } from './tracker';
 
 /** Overview: key figures, occupancy by building, and what needs attention. Demo: `P.overview`. */
 
@@ -14,7 +14,7 @@ export type OverviewView = {
   stats: Stat[];
   tables: Table[];
   byBuilding: { building: Building; stats: BuildingStats }[];
-  attention: { events: TrackerEvent[]; errors: number; warnings: number };
+  attention: { events: LinkedEvent[]; errors: number; warnings: number };
 };
 
 export function overviewView(s: Snapshot, f: Filters): OverviewView {
@@ -62,7 +62,8 @@ export function overviewView(s: Snapshot, f: Filters): OverviewView {
     tables: [],
     byBuilding,
     attention: {
-      events: events(s, dt).filter((e) => e.days >= 0 && e.days <= 90).slice(0, 5),
+      // Same events, filter and links as the Lease tracker: only the buildings on screen.
+      events: trackerEvents(s, f).filter((e) => e.days >= 0 && e.days <= 90).slice(0, 5),
       errors: issues.filter((i) => i.sev === 'bad').length,
       warnings: issues.filter((i) => i.sev === 'warn').length,
     },

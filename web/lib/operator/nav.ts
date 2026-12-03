@@ -25,10 +25,16 @@ export function withFilters(href: string, search: string): string {
   return qs ? `${href}?${qs}` : href;
 }
 
-/** A Workspace link that keeps the current filters, plus an optional `?tab=`. */
+/**
+ * A Workspace link that keeps the current filters, plus an optional `?tab=`. A path that
+ * already carries a query (e.g. `routes.building(id, 'lease')`) is merged, never given a
+ * second `?` (that read as tab="lease?city=…" and dropped every filter).
+ */
 export function hrefWith(path: string, filtersQuery: string, tab?: string): string {
-  const p = new URLSearchParams(filtersQuery);
+  const [base, existing = ''] = path.split('?');
+  const p = new URLSearchParams(existing);
+  new URLSearchParams(filtersQuery).forEach((v, k) => p.set(k, v));
   if (tab) p.set('tab', tab);
   const qs = p.toString();
-  return qs ? `${path}?${qs}` : path;
+  return qs ? `${base}?${qs}` : base;
 }

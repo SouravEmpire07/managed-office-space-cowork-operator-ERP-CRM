@@ -10,6 +10,7 @@ import { hrefWith } from '@/lib/operator/nav';
 import { routes } from '@/lib/operator/routes';
 import { loadWorkspace } from '@/lib/operator/server';
 import { overviewView } from '@/lib/operator/services/overview';
+import { whoLabel } from '@/lib/operator/services/tracker';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,10 +54,13 @@ export default async function WorkspaceOverview({ searchParams }: Props) {
         <div className="op-panel">
           <h3>Needs attention</h3>
           <ul className="op-list">
+            {v.attention.events.length === 0 && <li className="op-muted">Nothing due in the next 90 days.</li>}
             {v.attention.events.map((e) => (
-              <li key={`${e.ref}-${e.type}-${e.date}`}>
-                <span>{e.type}<br /><span className="op-muted op-small">{e.who}</span></span>
-                <span className={`op-badge ${e.days <= 30 ? 'op-b-risk' : 'op-b-pipe'}`}>{e.days === 0 ? 'today' : `${e.days} days`}</span>
+              <li key={`${e.ref}-${e.type}-${e.date}`} className="block">
+                <Link href={hrefWith(e.href, qs)} className="flex items-center justify-between gap-3 no-underline">
+                  <span>{e.type}<br /><span className="op-muted op-small">{whoLabel(e.who)}</span></span>
+                  <span className={`op-badge ${e.days <= 30 ? 'op-b-risk' : 'op-b-pipe'}`}>{e.days === 0 ? 'today' : `${e.days} days`}</span>
+                </Link>
               </li>
             ))}
             <li>
