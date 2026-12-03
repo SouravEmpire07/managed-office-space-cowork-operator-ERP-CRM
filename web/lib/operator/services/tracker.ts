@@ -11,10 +11,10 @@ export const whenLabel = (days: number) => (days < 0 ? `${Math.abs(days)} days a
 /** Landlord events carry "Landlord · CODE" from the domain; on screen it reads with a comma. */
 export const whoLabel = (who: string) => who.replace(/ · /g, ", ");
 
-export type TrackerView = { stats: Stat[]; tables: Table[]; events: TrackerEvent[] };
-
 /** A tracker event plus the page that fixes it (agreement, or the building's lease tab). */
 export type LinkedEvent = TrackerEvent & { href: string };
+
+export type TrackerView = { stats: Stat[]; tables: Table[]; events: LinkedEvent[] };
 
 /**
  * Events for the buildings the filter keeps, each with its link. The Lease tracker and the
